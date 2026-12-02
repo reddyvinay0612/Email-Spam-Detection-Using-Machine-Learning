@@ -1,0 +1,38 @@
+{
+  "A": {
+    "total_rows": 83448,
+    "missing_text": 0,
+    "empty_text": 0,
+    "missing_label": 0
+  },
+  "B": {
+    "total_rows": 82486,
+    "missing_text": 0,
+    "empty_text": 1,
+    "missing_label": 0
+  },
+  "C": {
+    "total_rows": 10000,
+    "missing_text": 0,
+    "empty_text": 0,
+    "missing_label": 0
+  },
+  "Ling": {
+    "total_rows": 2859,
+    "missing_text": 0,
+    "empty_text": 0,
+    "missing_label": 0
+  },
+  "SpamAssassin": {
+    "total_rows": 5809,
+    "missing_text": 0,
+    "empty_text": 0,
+    "missing_label": 0
+  },
+  "CEAS08": {
+    "total_rows": 39154,
+    "missing_text": 0,
+    "empty_text": 0,
+    "missing_label": 0
+  }
+}

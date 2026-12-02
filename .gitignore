@@ -1,0 +1,21 @@
+# Raw and processed dataset files (do not redistribute raw corpora)
+data/raw/
+data/processed/
+*.csv
+!results/tables/*.csv
+*.parquet
+*.db
+*.sqlite3
+
+# Cached model artifacts
+results/models/*.joblib
+results/predictions/*.npz
+results/predictions/*.parquet
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
