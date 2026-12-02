@@ -408,88 +408,89 @@ def run_threshold_calibration_study(
 ) -> pd.DataFrame:
     """Compare (i) default threshold, (ii) target threshold tuning, and (iii) target retraining."""
     rows: list[dict[str, Any]] = []
-    for src_name, tgt_name in transfer_pairs:
-        src_df = sources[src_name]
-        tgt_df = targets[tgt_name]
-        y_src = src_df["label"].to_numpy(dtype=int)
-        y_tgt = tgt_df["label"].to_numpy(dtype=int)
+    with parallel_backend("threading", n_jobs=8):
+        for src_name, tgt_name in transfer_pairs:
+            src_df = sources[src_name]
+            tgt_df = targets[tgt_name]
+            y_src = src_df["label"].to_numpy(dtype=int)
+            y_tgt = tgt_df["label"].to_numpy(dtype=int)
 
-        # Fit base pipelines on source once per model
-        base_pipes: dict[str, Any] = {}
-        for m_name in model_names:
-            pipe = build_model_pipeline(m_name, feature_config, seed=seed)
-            pipe.fit(src_df, y_src)
-            base_pipes[m_name] = pipe
-
-        for k in sample_sizes:
-            cal_df, eval_df = train_test_split(
-                tgt_df,
-                train_size=k,
-                stratify=y_tgt,
-                random_state=seed,
-            )
-            y_cal = cal_df["label"].to_numpy(dtype=int)
-            y_eval = eval_df["label"].to_numpy(dtype=int)
-
+            # Fit base pipelines on source once per model
+            base_pipes: dict[str, Any] = {}
             for m_name in model_names:
-                base_pipe = base_pipes[m_name]
-                # (i) Default prediction on held-out eval_df
-                pred_default = base_pipe.predict(eval_df)
-                m_def = compute_classification_metrics(y_eval, pred_default)
-                rows.append(
-                    {
-                        "transfer": f"{src_name}->{tgt_name}",
-                        "feature_config": feature_config,
-                        "model": m_name,
-                        "target_labels": k,
-                        "strategy": "default_threshold",
-                        "f1": m_def["f1"],
-                        "accuracy": m_def["accuracy"],
-                        "fpr": m_def["fpr"],
-                        "mcc": m_def["mcc"],
-                    }
-                )
+                pipe = build_model_pipeline(m_name, feature_config, seed=seed)
+                pipe.fit(src_df, y_src)
+                base_pipes[m_name] = pipe
 
-                # (ii) Threshold tuned on k target samples
-                cal_scores = get_decision_scores(base_pipe, cal_df)
-                eval_scores = get_decision_scores(base_pipe, eval_df)
-                thr, _ = _best_f1_threshold(y_cal, cal_scores)
-                pred_tuned = (eval_scores >= thr).astype(int)
-                m_tun = compute_classification_metrics(y_eval, pred_tuned)
-                rows.append(
-                    {
-                        "transfer": f"{src_name}->{tgt_name}",
-                        "feature_config": feature_config,
-                        "model": m_name,
-                        "target_labels": k,
-                        "strategy": "threshold_tuned",
-                        "f1": m_tun["f1"],
-                        "accuracy": m_tun["accuracy"],
-                        "fpr": m_tun["fpr"],
-                        "mcc": m_tun["mcc"],
-                    }
+            for k in sample_sizes:
+                cal_df, eval_df = train_test_split(
+                    tgt_df,
+                    train_size=k,
+                    stratify=y_tgt,
+                    random_state=seed,
                 )
+                y_cal = cal_df["label"].to_numpy(dtype=int)
+                y_eval = eval_df["label"].to_numpy(dtype=int)
 
-                # (iii) Retrain source + k target samples
-                merged_df = pd.concat([src_df, cal_df], ignore_index=True)
-                y_merged = merged_df["label"].to_numpy(dtype=int)
-                retrained = build_model_pipeline(m_name, feature_config, seed=seed)
-                retrained.fit(merged_df, y_merged)
-                pred_retrain = retrained.predict(eval_df)
-                m_ret = compute_classification_metrics(y_eval, pred_retrain)
-                rows.append(
-                    {
-                        "transfer": f"{src_name}->{tgt_name}",
-                        "feature_config": feature_config,
-                        "model": m_name,
-                        "target_labels": k,
-                        "strategy": "retrained_with_target",
-                        "f1": m_ret["f1"],
-                        "accuracy": m_ret["accuracy"],
-                        "fpr": m_ret["fpr"],
-                        "mcc": m_ret["mcc"],
-                    }
-                )
+                for m_name in model_names:
+                    base_pipe = base_pipes[m_name]
+                    # (i) Default prediction on held-out eval_df
+                    pred_default = base_pipe.predict(eval_df)
+                    m_def = compute_classification_metrics(y_eval, pred_default)
+                    rows.append(
+                        {
+                            "transfer": f"{src_name}->{tgt_name}",
+                            "feature_config": feature_config,
+                            "model": m_name,
+                            "target_labels": k,
+                            "strategy": "default_threshold",
+                            "f1": m_def["f1"],
+                            "accuracy": m_def["accuracy"],
+                            "fpr": m_def["fpr"],
+                            "mcc": m_def["mcc"],
+                        }
+                    )
+
+                    # (ii) Threshold tuned on k target samples
+                    cal_scores = get_decision_scores(base_pipe, cal_df)
+                    eval_scores = get_decision_scores(base_pipe, eval_df)
+                    thr, _ = _best_f1_threshold(y_cal, cal_scores)
+                    pred_tuned = (eval_scores >= thr).astype(int)
+                    m_tun = compute_classification_metrics(y_eval, pred_tuned)
+                    rows.append(
+                        {
+                            "transfer": f"{src_name}->{tgt_name}",
+                            "feature_config": feature_config,
+                            "model": m_name,
+                            "target_labels": k,
+                            "strategy": "threshold_tuned",
+                            "f1": m_tun["f1"],
+                            "accuracy": m_tun["accuracy"],
+                            "fpr": m_tun["fpr"],
+                            "mcc": m_tun["mcc"],
+                        }
+                    )
+
+                    # (iii) Retrain source + k target samples
+                    merged_df = pd.concat([src_df, cal_df], ignore_index=True)
+                    y_merged = merged_df["label"].to_numpy(dtype=int)
+                    retrained = build_model_pipeline(m_name, feature_config, seed=seed)
+                    retrained.fit(merged_df, y_merged)
+                    pred_retrain = retrained.predict(eval_df)
+                    m_ret = compute_classification_metrics(y_eval, pred_retrain)
+                    rows.append(
+                        {
+                            "transfer": f"{src_name}->{tgt_name}",
+                            "feature_config": feature_config,
+                            "model": m_name,
+                            "target_labels": k,
+                            "strategy": "retrained_with_target",
+                            "f1": m_ret["f1"],
+                            "accuracy": m_ret["accuracy"],
+                            "fpr": m_ret["fpr"],
+                            "mcc": m_ret["mcc"],
+                        }
+                    )
     return pd.DataFrame(rows)
 
 
@@ -504,30 +505,31 @@ def run_metadata_ablation(
     skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
     rows: list[dict[str, Any]] = []
 
-    for ds_name, df in datasets.items():
-        y = df["label"].to_numpy(dtype=int)
-        splits = list(skf.split(df, y))
-        configs: list[tuple[str, list[str]]] = [("ALL_6", list(PRIMARY_METADATA_COLS))]
-        for dropped in PRIMARY_METADATA_COLS:
-            configs.append((f"drop_{dropped}", [c for c in PRIMARY_METADATA_COLS if c != dropped]))
+    with parallel_backend("threading", n_jobs=8):
+        for ds_name, df in datasets.items():
+            y = df["label"].to_numpy(dtype=int)
+            splits = list(skf.split(df, y))
+            configs: list[tuple[str, list[str]]] = [("ALL_6", list(PRIMARY_METADATA_COLS))]
+            for dropped in PRIMARY_METADATA_COLS:
+                configs.append((f"drop_{dropped}", [c for c in PRIMARY_METADATA_COLS if c != dropped]))
 
-        for label, cols in configs:
-            for m_name in model_names:
-                f1s = []
-                for tr_idx, te_idx in splits:
-                    pipe = build_model_pipeline(m_name, "Metadata_Scaled", metadata_cols=cols, seed=seed)
-                    pipe.fit(df.iloc[tr_idx], y[tr_idx])
-                    preds = pipe.predict(df.iloc[te_idx])
-                    f1s.append(float(f1_score(y[te_idx], preds, zero_division=0)))
-                rows.append(
-                    {
-                        "dataset": ds_name,
-                        "ablation": label,
-                        "model": m_name,
-                        "f1_mean": float(np.mean(f1s)),
-                        "f1_std": float(np.std(f1s)),
-                    }
-                )
+            for label, cols in configs:
+                for m_name in model_names:
+                    f1s = []
+                    for tr_idx, te_idx in splits:
+                        pipe = build_model_pipeline(m_name, "Metadata_Scaled", metadata_cols=cols, seed=seed)
+                        pipe.fit(df.iloc[tr_idx], y[tr_idx])
+                        preds = pipe.predict(df.iloc[te_idx])
+                        f1s.append(float(f1_score(y[te_idx], preds, zero_division=0)))
+                    rows.append(
+                        {
+                            "dataset": ds_name,
+                            "ablation": label,
+                            "model": m_name,
+                            "f1_mean": float(np.mean(f1s)),
+                            "f1_std": float(np.std(f1s)),
+                        }
+                    )
     ablation_df = pd.DataFrame(rows)
     base = ablation_df[ablation_df["ablation"] == "ALL_6"][["dataset", "model", "f1_mean"]].rename(
         columns={"f1_mean": "baseline_f1"}
@@ -577,7 +579,12 @@ def export_best_deployment_model(
         seen.add(key)
         df_train = sources[s_name]
         pipe = build_model_pipeline(m_name, f_cfg, seed=SEED)
-        pipe.fit(df_train, df_train["label"].to_numpy(dtype=int))
+        with parallel_backend("threading", n_jobs=8):
+            pipe.fit(df_train, df_train["label"].to_numpy(dtype=int))
+        clf = pipe.named_steps["clf"]
+        if hasattr(clf, "get_booster"):
+            clf.set_params(device="cpu")
+            clf.get_booster().set_param({"device": "cpu"})
 
         row_stats = ranked[
             (ranked["source"] == s_name) & (ranked["feature_config"] == f_cfg) & (ranked["model"] == m_name)

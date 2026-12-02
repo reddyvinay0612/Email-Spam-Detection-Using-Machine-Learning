@@ -228,7 +228,7 @@ async def check_submit(
     request: Request,
     email_text: str = Form(default=""),
     model_tag: str = Form(default="default_best_retention"),
-    use_defense: bool = Form(default=True),
+    use_defense: bool = Form(default=False),
     eml_file: UploadFile | None = File(default=None),
 ) -> HTMLResponse:
     raw_text = email_text.strip()

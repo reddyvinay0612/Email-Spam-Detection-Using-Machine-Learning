@@ -14,6 +14,7 @@ from typing import Any, Sequence
 import joblib
 import numpy as np
 import pandas as pd
+from joblib import parallel_backend
 from scipy.stats import ks_2samp
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import f1_score
@@ -211,7 +212,12 @@ def retrain_with_promotion_gate(
 
     # Train candidate on merged dataset
     cand_pipe = build_model_pipeline(chosen_model, chosen_feat, seed=seed)
-    cand_pipe.fit(merged_train, merged_train["label"].to_numpy(dtype=int))
+    with parallel_backend("threading", n_jobs=8):
+        cand_pipe.fit(merged_train, merged_train["label"].to_numpy(dtype=int))
+    clf = cand_pipe.named_steps["clf"]
+    if hasattr(clf, "get_booster"):
+        clf.set_params(device="cpu")
+        clf.get_booster().set_param({"device": "cpu"})
     cand_preds = cand_pipe.predict(external_eval_df)
     cand_metrics = compute_classification_metrics(y_ext, cand_preds)
     cand_f1 = cand_metrics["f1"]
