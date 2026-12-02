@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Home - Robust Spam Detection{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Robust Spam Email Detection Under Dataset Shift</h1>
+  <p>
+    High cross-validation accuracy (&gt;95%) within a single email archive does not guarantee generalization to unseen email sources.
+    This application deploys models benchmarked across heterogeneous real-world corpora and an LLM-generated target corpus, defaulting to the
+    classifier and feature set with the strongest <strong>cross-corpus retention</strong>.
+  </p>
+  <p>
+    <a class="btn" href="/check">Inspect an Email</a>
+    <a class="btn btn-secondary" href="/about">View Model &amp; Drift Info</a>
+  </p>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h3>Default Model (Best Retention)</h3>
+    {% if default_meta %}
+      <p><strong>{{ default_meta.model_name }}</strong> ({{ default_meta.feature_config }})</p>
+      <p class="muted">Trained on Source {{ default_meta.source_corpus }} &middot; Mean Cross-Corpus RRS: {{ default_meta.mean_cross_rrs_pct }}%</p>
+    {% else %}
+      <p class="muted">No default model loaded yet. Run evaluation pipeline first.</p>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h3>Defensive Pre-Check</h3>
+    <p>Parses HTML via BeautifulSoup to detect and strip hidden-text salting (<code>display:none</code>, tiny fonts, white-on-white), HTML entities, diacritics, and leetspeak obfuscation.</p>
+  </div>
+  <div class="card">
+    <h3>Active Artifacts &amp; Feedback</h3>
+    <p><strong>{{ model_count }}</strong> versioned model pipeline(s) loaded &middot; <strong>{{ feedback_count }}</strong> feedback correction(s) logged in SQLite.</p>
+  </div>
+</div>
+{% endblock %}

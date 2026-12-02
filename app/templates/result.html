@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Prediction Result - Robust Spam Detection{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Classification Result</h2>
+  <p>
+    <span class="badge {% if res.label == 'SPAM' %}badge-spam{% else %}badge-ham{% endif %}">
+      {{ res.label }}
+    </span>
+    &nbsp;&nbsp;
+    <strong>Score / Probability:</strong> {{ "%.2f"|format(res.spam_probability * 100) }}%
+    <span class="muted">({{ res.score_type }}={{ res.raw_score }})</span>
+  </p>
+  <p class="muted">
+    Model: <strong>{{ res.model_meta.model_name }}</strong> ({{ res.model_meta.feature_config }}, Source {{ res.model_meta.source_corpus }})
+    &middot; Email SHA-256: <code>{{ res.email_hash[:16] }}...</code>
+  </p>
+
+  {% if res.warning_flags %}
+    <h3>Warning Flags</h3>
+    {% for flag in res.warning_flags %}
+      <div class="alert alert-warn">{{ flag }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <h3>Top Contributing Features</h3>
+  {% if res.top_terms %}
+    <table>
+      <thead><tr><th>Feature</th><th>Contribution</th><th>Value</th><th>Signal</th></tr></thead>
+      <tbody>
+        {% for t in res.top_terms %}
+          <tr>
+            <td><code>{{ t.feature }}</code></td>
+            <td>{{ t.contribution }}</td>
+            <td>{{ t.feature_value }}</td>
+            <td>{{ t.direction }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No active vocabulary terms matched the fitted source dictionary.</p>
+  {% endif %}
+
+  <h3>Extracted Raw Metadata</h3>
+  <table>
+    <thead><tr><th>URLs</th><th>Emails</th><th>Digits</th><th>!</th><th>$</th><th>#</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>{{ res.metadata.url_count }}</td>
+        <td>{{ res.metadata.email_count }}</td>
+        <td>{{ res.metadata.digit_count }}</td>
+        <td>{{ res.metadata.exclamation_count }}</td>
+        <td>{{ res.metadata.dollar_count }}</td>
+        <td>{{ res.metadata.hash_count }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h3>Report Misclassification</h3>
+  <p class="muted">
+    Privacy Note: Clicking below records only the irreversible SHA-256 hash, sanitized stemmed tokens, numeric metadata counts, and corrected label in SQLite for gated retraining. Raw email bodies and addresses are not stored.
+  </p>
+  <form action="/feedback-form" method="post">
+    <input type="hidden" name="email_hash" value="{{ res.email_hash }}" />
+    <input type="hidden" name="model_tag" value="{{ res.model_tag }}" />
+    <input type="hidden" name="predicted_label" value="{{ res.label_int }}" />
+    <input type="hidden" name="corrected_label" value="{{ 0 if res.label_int == 1 else 1 }}" />
+    <input type="hidden" name="clean_text" value="{{ res.clean_text }}" />
+    <input type="hidden" name="url_count" value="{{ res.metadata.url_count }}" />
+    <input type="hidden" name="email_count" value="{{ res.metadata.email_count }}" />
+    <input type="hidden" name="digit_count" value="{{ res.metadata.digit_count }}" />
+    <input type="hidden" name="exclamation_count" value="{{ res.metadata.exclamation_count }}" />
+    <input type="hidden" name="dollar_count" value="{{ res.metadata.dollar_count }}" />
+    <input type="hidden" name="hash_count" value="{{ res.metadata.hash_count }}" />
+    <button class="btn btn-warn" type="submit">
+      This was wrong &mdash; mark as {{ "HAM" if res.label_int == 1 else "SPAM" }}
+    </button>
+    <a class="btn btn-secondary" href="/check">Check Another Email</a>
+  </form>
+</div>
+{% endblock %}

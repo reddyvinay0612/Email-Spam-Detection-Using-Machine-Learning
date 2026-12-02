@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}About & Model Info - Robust Spam Detection{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Loaded Models &amp; Cross-Corpus Retention</h2>
+  {% if retention_rows %}
+    <table>
+      <thead><tr><th>Source</th><th>Model</th><th>Feature Config</th><th>Mean RRS (%)</th><th>Mean Cross F1</th><th>Mean MCC</th></tr></thead>
+      <tbody>
+        {% for r in retention_rows %}
+          <tr>
+            <td>{{ r.source }}</td>
+            <td>{{ r.model }}</td>
+            <td>{{ r.feature_config }}</td>
+            <td>{{ "%.2f"|format(r.mean_rrs) }}</td>
+            <td>{{ "%.4f"|format(r.mean_cross_f1) }}</td>
+            <td>{{ "%.4f"|format(r.mean_mcc) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Run cross-corpus evaluation to populate retention rankings.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Drift Monitoring Status</h2>
+  {% if drift %}
+    <p>
+      <strong>Domain Classifier AUC:</strong> {{ "%.4f"|format(drift.domain_classifier_auc) }} &middot;
+      <strong>Severe PSI Features:</strong> {{ drift.severe_psi_features }} &middot;
+      <strong>Drifted Top Terms (KS p &lt; 0.01):</strong> {{ drift.drifted_top_terms }} &middot;
+      <strong>Alert:</strong> {{ drift.overall_drift_alert }}
+    </p>
+  {% else %}
+    <p class="muted">Run <code>python src/drift.py</code> to generate drift diagnostics.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Feedback Store ({{ feedback.total_feedback }} records)</h2>
+  <p class="muted">Privacy Notice: Only SHA-256 hashes, sanitized tokens, metadata counts, and corrected labels are stored.</p>
+  {% if feedback.recent %}
+    <table>
+      <thead><tr><th>Hash</th><th>Model</th><th>Predicted</th><th>Corrected</th><th>UTC Time</th></tr></thead>
+      <tbody>
+        {% for f in feedback.recent %}
+          <tr>
+            <td><code>{{ f.email_hash }}</code></td>
+            <td>{{ f.model_tag }}</td>
+            <td>{{ f.predicted_label }}</td>
+            <td>{{ f.corrected_label }}</td>
+            <td>{{ f.created_at_utc }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No feedback corrections recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

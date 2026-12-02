@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Robust Spam Detection{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header>
+    <nav>
+      <a class="brand" href="/">Robust Spam Shift Detector</a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/check">Check Email</a>
+        <a href="/about">About &amp; Model Info</a>
+      </div>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>
+    Cross-Corpus Evaluated Classical ML Spam Filter &middot; Privacy Note: Feedback logs store SHA-256 hashes, sanitized tokens, and numeric metadata only (no raw email headers or bodies).
+  </footer>
+</body>
+</html>

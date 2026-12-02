@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Check Email - Robust Spam Detection{% endblock %}
+{% block content %}
+<div class="card">
+  <h2>Check Email for Spam / Phishing</h2>
+  {% if error %}<div class="alert alert-err">{{ error }}</div>{% endif %}
+  {% if success %}<div class="alert alert-ok">{{ success }}</div>{% endif %}
+
+  <form action="/check" method="post" enctype="multipart/form-data">
+    <label for="model_tag"><strong>Classifier &amp; Feature Configuration</strong> (defaults to best cross-corpus retention)</label>
+    <select id="model_tag" name="model_tag">
+      {% for m in models %}
+        <option value="{{ m.tag }}" {% if m.is_default %}selected{% endif %}>
+          {{ m.model_name }} | {{ m.feature_config }} (Source {{ m.source_corpus }}{% if m.is_default %} - Default Best Retention{% endif %})
+        </option>
+      {% endfor %}
+    </select>
+
+    <label for="email_text"><strong>Paste Raw Email Text or HTML</strong></label>
+    <textarea id="email_text" name="email_text" rows="9" placeholder="Paste email subject and body here..."></textarea>
+
+    <label for="eml_file"><strong>Or Upload a <code>.eml</code> File</strong> (optional)</label>
+    <input type="file" id="eml_file" name="eml_file" accept=".eml,.txt" />
+
+    <label style="display:flex; align-items:center; gap:0.5rem; margin-bottom:1rem;">
+      <input type="checkbox" name="use_defense" value="true" checked style="width:auto; margin:0;" />
+      Enable defensive HTML hidden-text stripping &amp; obfuscation normalization
+    </label>
+
+    <button class="btn" type="submit">Analyze Email</button>
+  </form>
+</div>
+{% endblock %}
