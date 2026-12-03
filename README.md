@@ -202,7 +202,10 @@ docker build -f Dockerfile.dl -t spam-shift-dl .
 docker run --rm -v "${PWD}/data:/app/data" -v "${PWD}/results:/app/results" spam-shift-dl
 ```
 
-> **Windows Note on Docker Desktop**: Non-interactive automated installs cannot click through Windows UAC (`exit code 4294967291`). Run the cached installer as Administrator (`%LOCALAPPDATA%\Temp\WinGet\Docker.DockerDesktop.4.101.0\Docker Desktop Installer.exe`), accept UAC + reboot if prompted, start Docker Desktop once, then run the `docker build` / `docker run` commands above from `spam-shift-project/`.
+> **Windows Notes**:
+> - If an existing IDE terminal cannot find `docker` or `docker-credential-desktop`, refresh `PATH` first: `$env:PATH = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:PATH"`.
+> - For CPU DistilBERT runs inside `spam-shift-dl`, mount local `data/` and `results/` and pass `--bert-train-size 2000`:
+>   `docker run --rm -v "${PWD}/data:/app/data" -v "${PWD}/results:/app/results" spam-shift-dl python -u src/stretch_dl.py --mode distilbert --bert-train-size 2000 --bert-epochs 2 --bert-max-length 128`
 
 ---
 

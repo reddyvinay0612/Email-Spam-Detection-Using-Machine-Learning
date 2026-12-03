@@ -11,6 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt && \
     pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch transformers && \
     python -c "import nltk; nltk.download('stopwords', quiet=True)"
 
+RUN pip install --no-cache-dir pyarrow>=15.0.0
+
 COPY src/ ./src/
 
 # Mount data/ and results/ at runtime:

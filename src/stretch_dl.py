@@ -488,7 +488,7 @@ def run_distilbert_stretch(
     targets: dict[str, pd.DataFrame],
     transfer_pairs: Sequence[tuple[str, str]] = (("A", "B"), ("B", "A"), ("A", "C"), ("B", "C")),
     model_name_hf: str = "distilbert-base-uncased",
-    max_length: int = 256,
+    max_length: int = 128,
     epochs: int = 2,
     batch_size: int = 16,
     lr: float = 2e-5,
@@ -496,12 +496,15 @@ def run_distilbert_stretch(
     seed: int = SEED,
 ) -> pd.DataFrame:
     """Fine-tune DistilBERT on each source corpus (within-corpus val + cross-corpus transfers)."""
+    import gc  # noqa: PLC0415
+
     torch, (AutoTokenizer, AutoModelForSequenceClassification) = _require_torch_transformers()
     from torch.utils.data import DataLoader, Dataset  # noqa: PLC0415
 
     set_global_seeds(seed)
     torch.manual_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"[DistilBERT] Device={device} | max_length={max_length} | epochs={epochs} | train_subset={train_subset}", flush=True)
     tokenizer = AutoTokenizer.from_pretrained(model_name_hf)
 
     class _EmailDataset(Dataset):
@@ -522,19 +525,25 @@ def run_distilbert_stretch(
         return enc
 
     @torch.no_grad()
-    def _predict_loader(model: Any, loader: DataLoader) -> np.ndarray:
+    def _predict_loader(model: Any, loader: DataLoader, tag: str = "") -> np.ndarray:
         model.eval()
         preds: list[np.ndarray] = []
-        for batch in loader:
+        n_batches = len(loader)
+        for idx, batch in enumerate(loader):
             batch = {k: v.to(device) for k, v in batch.items() if k != "labels"}
             logits = model(**batch).logits
             preds.append(torch.argmax(logits, dim=-1).cpu().numpy())
+            if tag and (idx + 1) % 50 == 0:
+                print(f"   [{tag}] eval batch {idx + 1}/{n_batches}", flush=True)
         return np.concatenate(preds)
 
     rows: list[dict[str, Any]] = []
-    trained_models: dict[str, tuple[Any, float]] = {}
+    pair_map: dict[str, list[str]] = {}
+    for s_name, t_name in transfer_pairs:
+        pair_map.setdefault(s_name, []).append(t_name)
 
     for src_name, src_df in sources.items():
+        t0_src = time.perf_counter()
         work_df = src_df
         if train_subset is not None and train_subset < len(src_df):
             work_df, _ = train_test_split(src_df, train_size=train_subset, stratify=src_df["label"], random_state=seed)
@@ -543,25 +552,33 @@ def run_distilbert_stretch(
         tr_texts = tr_df["raw_text"].fillna("").astype(str).tolist() if "raw_text" in tr_df else tr_df["clean_text"].fillna("").astype(str).tolist()
         val_texts = val_df["raw_text"].fillna("").astype(str).tolist() if "raw_text" in val_df else val_df["clean_text"].fillna("").astype(str).tolist()
         tr_loader = DataLoader(_EmailDataset(tr_texts, tr_df["label"].to_numpy(dtype=int)), batch_size=batch_size, shuffle=True, collate_fn=_collate)
-        val_loader = DataLoader(_EmailDataset(val_texts, val_df["label"].to_numpy(dtype=int)), batch_size=batch_size * 2, shuffle=False, collate_fn=_collate)
+        val_loader = DataLoader(_EmailDataset(val_texts, val_df["label"].to_numpy(dtype=int)), batch_size=batch_size * 4, shuffle=False, collate_fn=_collate)
 
         model = AutoModelForSequenceClassification.from_pretrained(model_name_hf, num_labels=2).to(device)
         opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
 
-        model.train()
-        for _ in range(epochs):
-            for batch in tr_loader:
+        n_steps = len(tr_loader)
+        for ep in range(epochs):
+            model.train()
+            t0_ep = time.perf_counter()
+            for step_i, batch in enumerate(tr_loader):
                 opt.zero_grad()
                 batch_dev = {k: v.to(device) for k, v in batch.items()}
                 loss = model(**batch_dev).loss
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 opt.step()
+                if (step_i + 1) % 25 == 0 or (step_i + 1) == n_steps:
+                    print(
+                        f"   [DistilBERT train {src_name}] ep {ep + 1}/{epochs} step {step_i + 1}/{n_steps} loss={loss.item():.4f}",
+                        flush=True,
+                    )
+            print(f"   [DistilBERT train {src_name}] epoch {ep + 1} finished in {time.perf_counter() - t0_ep:.1f}s", flush=True)
 
         val_preds = _predict_loader(model, val_loader)
         val_metrics = compute_classification_metrics(val_df["label"].to_numpy(dtype=int), val_preds)
         within_f1 = val_metrics["f1"]
-        trained_models[src_name] = (model, within_f1)
+        print(f"   [DistilBERT val {src_name}] F1={within_f1:.4f} (in {time.perf_counter() - t0_src:.1f}s)", flush=True)
         rows.append(
             {
                 "source": src_name,
@@ -571,38 +588,47 @@ def run_distilbert_stretch(
                 "train_n": int(len(tr_df)),
                 "within_f1": within_f1,
                 "cross_f1": within_f1,
+                "ci_95_low": np.nan,
+                "ci_95_high": np.nan,
                 "abs_degradation": 0.0,
                 "rrs_pct": 100.0,
                 **val_metrics,
             }
         )
 
-    for src_name, tgt_name in transfer_pairs:
-        model, within_f1 = trained_models[src_name]
-        tgt_df = targets[tgt_name]
-        tgt_texts = tgt_df["raw_text"].fillna("").astype(str).tolist() if "raw_text" in tgt_df else tgt_df["clean_text"].fillna("").astype(str).tolist()
-        y_tgt = tgt_df["label"].to_numpy(dtype=int)
-        tgt_loader = DataLoader(_EmailDataset(tgt_texts, y_tgt), batch_size=batch_size * 2, shuffle=False, collate_fn=_collate)
-        preds = _predict_loader(model, tgt_loader)
-        m = compute_classification_metrics(y_tgt, preds)
-        ci_low, ci_high = bootstrap_f1_ci(y_tgt, preds, n_resamples=BOOTSTRAP_RESAMPLES, seed=seed)
-        rob = compute_robustness_metrics(within_f1, m["f1"])
-        rows.append(
-            {
-                "source": src_name,
-                "target": tgt_name,
-                "transfer": f"{src_name}->{tgt_name}",
-                "model": "DistilBERT",
-                "train_n": int(train_subset or len(sources[src_name])),
-                "within_f1": within_f1,
-                "cross_f1": m["f1"],
-                "ci_95_low": ci_low,
-                "ci_95_high": ci_high,
-                "abs_degradation": rob["abs_degradation"],
-                "rrs_pct": rob["rrs_pct"],
-                **m,
-            }
-        )
+        for tgt_name in pair_map.get(src_name, []):
+            t0_tgt = time.perf_counter()
+            tgt_df = targets[tgt_name]
+            tgt_texts = tgt_df["raw_text"].fillna("").astype(str).tolist() if "raw_text" in tgt_df else tgt_df["clean_text"].fillna("").astype(str).tolist()
+            y_tgt = tgt_df["label"].to_numpy(dtype=int)
+            tgt_loader = DataLoader(_EmailDataset(tgt_texts, y_tgt), batch_size=batch_size * 4, shuffle=False, collate_fn=_collate)
+            preds = _predict_loader(model, tgt_loader, tag=f"{src_name}->{tgt_name}")
+            m = compute_classification_metrics(y_tgt, preds)
+            ci_low, ci_high = bootstrap_f1_ci(y_tgt, preds, n_resamples=BOOTSTRAP_RESAMPLES, seed=seed)
+            rob = compute_robustness_metrics(within_f1, m["f1"])
+            print(
+                f"   [DistilBERT {src_name}->{tgt_name}] F1={m['f1']:.4f} RRS={rob['rrs_pct']:.2f}% MCC={m['mcc']:.4f} ({time.perf_counter() - t0_tgt:.1f}s)",
+                flush=True,
+            )
+            rows.append(
+                {
+                    "source": src_name,
+                    "target": tgt_name,
+                    "transfer": f"{src_name}->{tgt_name}",
+                    "model": "DistilBERT",
+                    "train_n": int(len(tr_df)),
+                    "within_f1": within_f1,
+                    "cross_f1": m["f1"],
+                    "ci_95_low": ci_low,
+                    "ci_95_high": ci_high,
+                    "abs_degradation": rob["abs_degradation"],
+                    "rrs_pct": rob["rrs_pct"],
+                    **m,
+                }
+            )
+
+        del model
+        gc.collect()
 
     return pd.DataFrame(rows)
 
@@ -614,11 +640,11 @@ def main() -> None:
     parser.add_argument("--n-repeats", type=int, default=CV_REPEATS)
     parser.add_argument("--bert-train-size", type=int, default=None)
     parser.add_argument("--bert-epochs", type=int, default=2)
+    parser.add_argument("--bert-max-length", type=int, default=128)
+    parser.add_argument("--bert-batch-size", type=int, default=16)
     args = parser.parse_args()
 
     set_global_seeds(SEED)
-    a_30k = pd.read_parquet(PROCESSED_DATA_DIR / "A_30k.parquet")
-    b_30k = pd.read_parquet(PROCESSED_DATA_DIR / "B_30k.parquet")
     a_src = pd.read_parquet(PROCESSED_DATA_DIR / "A_src_27k.parquet")
     b_src = pd.read_parquet(PROCESSED_DATA_DIR / "B_src_27k.parquet")
     a_tgt = pd.read_parquet(PROCESSED_DATA_DIR / "A_tgt_9956.parquet")
@@ -629,6 +655,8 @@ def main() -> None:
     targets = {"A": a_tgt, "B": b_tgt, "C": c_tgt}
 
     if args.mode in ("embeddings", "all"):
+        a_30k = pd.read_parquet(PROCESSED_DATA_DIR / "A_30k.parquet")
+        b_30k = pd.read_parquet(PROCESSED_DATA_DIR / "B_30k.parquet")
         fold_df, within_df = run_dense_embeddings_within_cv(
             {"A": a_30k, "B": b_30k},
             n_splits=args.n_splits,
@@ -663,7 +691,9 @@ def main() -> None:
         bert_df = run_distilbert_stretch(
             sources=sources,
             targets=targets,
+            max_length=args.bert_max_length,
             epochs=args.bert_epochs,
+            batch_size=args.bert_batch_size,
             train_subset=args.bert_train_size,
         )
         bert_df.to_csv(TABLES_DIR / "stretch_distilbert_results.csv", index=False)
