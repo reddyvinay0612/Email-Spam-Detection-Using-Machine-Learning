@@ -3,6 +3,7 @@ data/raw/
 data/processed/
 *.csv
 !results/tables/*.csv
+results/tables/_ckpt_*.csv
 *.parquet
 *.db
 *.sqlite3
