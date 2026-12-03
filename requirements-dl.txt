@@ -1,0 +1,8 @@
+# Optional Deep Learning stretch-goal dependencies (not required for primary classical benchmark)
+# For CPU-only PyTorch on Linux/Docker or Windows (without App Control block):
+#   pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple -r requirements-dl.txt
+# For CUDA GPU PyTorch:
+#   pip install -r requirements-dl.txt
+torch>=2.2.0
+transformers>=4.40.0
+accelerate>=0.30.0

@@ -1,0 +1,15 @@
+.git/
+.pytest_cache/
+**/__pycache__/
+*.py[cod]
+data/raw/
+data/processed/
+notebooks/
+results/figures/
+results/predictions/
+results/tables/_ckpt_*.csv
+app/*.db
+*.db
+*.sqlite3
+.venv/
+venv/

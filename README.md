@@ -24,6 +24,7 @@ spam-shift-project/
 │   ├── characterize.py            # Corpus stats, Jaccard vs directional coverage, domain AUC vs RRS
 │   ├── robustness.py              # Defensive BeautifulSoup hidden-text stripper + evasion benchmark
 │   ├── drift.py                   # PSI / KS-test / domain-AUC drift monitor & promoted-only retrain
+│   ├── stretch_dl.py              # Optional stretch: Word2Vec (SPPMI-SVD), FastText subword & DistilBERT
 │   └── plots.py                   # Publication-quality matplotlib/seaborn figures
 ├── app/
 │   ├── main.py                    # FastAPI app + .eml parser + REST JSON API (/predict, /health)
@@ -51,10 +52,14 @@ spam-shift-project/
 │   ├── test_metrics_stats.py
 │   ├── test_robustness.py
 │   ├── test_reproducibility.py
-│   └── test_app_drift.py
+│   ├── test_app_drift.py
+│   └── test_stretch_dl.py
+├── .dockerignore
 ├── Dockerfile
+├── Dockerfile.dl                  # Optional Linux container for PyTorch + DistilBERT stretch runs
 ├── Makefile
-└── requirements.txt
+├── requirements.txt
+└── requirements-dl.txt            # Optional PyTorch / HuggingFace Transformers dependencies
 ```
 
 ---
@@ -65,7 +70,7 @@ spam-shift-project/
 All experiments use `SEED = 42`. Verified execution environment ([`results/environment.json`](results/environment.json)):
 - Python `3.14.6` (Windows-11), `numpy==2.5.3`, `pandas==3.0.6`, `scipy==1.18.1`, `scikit-learn==1.9.1`, `xgboost==3.4.1`, `nltk==3.9.1`, `beautifulsoup4==4.15.0`, `fastapi==0.142.1`, `shap==0.54.1`, `pytest==9.1.1`.
 
-> **Note**: Classical ML pipelines + XGBoost are the primary benchmark. Stretch goals involving deep transformers/embeddings (`DistilBERT`, `Word2Vec`/`FastText`) are separated cleanly and not required for the core benchmark (`torch`/`transformers`/`gensim` are omitted from `requirements.txt`).
+> **Note**: Classical ML pipelines + XGBoost are the primary benchmark. The dense embedding stretch goal (`Word2Vec_SPPMI` + `FastText_Subword` in [`src/stretch_dl.py`](src/stretch_dl.py)) runs natively in pure NumPy/SciPy/scikit-learn (no C++ `gensim` build required), while `DistilBERT` uses optional [`requirements-dl.txt`](requirements-dl.txt) / [`Dockerfile.dl`](Dockerfile.dl).
 
 ```bash
 # 1. Install dependencies
@@ -152,6 +157,14 @@ From [`results/tables/drift_report.json`](results/tables/drift_report.json) and 
 - Comparing incoming Corpus C against Corpus A baseline triggers `overall_drift_alert: true` (`domain_classifier_auc = 1.0`, `severe_psi_features = 2` on `token_length` PSI `6.16` and `digit_count` PSI `1.45`, and `15/15` top terms showing KS drift including `escapenumb`).
 - Candidate retraining requires beating the deployed model on held-out external data: in `retrain_promotion_report.json`, the candidate achieved `0.8466` external F1 against `0.9894` deployed F1 and was safely rejected (`promoted: false`).
 
+### F. Stretch Goal: Dense Embeddings (`Word2Vec` / `FastText`) & `DistilBERT`
+From [`results/tables/stretch_embeddings_within.csv`](results/tables/stretch_embeddings_within.csv), [`results/tables/stretch_embeddings_cross.csv`](results/tables/stretch_embeddings_cross.csv), and [`results/tables/stretch_embeddings_retention.csv`](results/tables/stretch_embeddings_retention.csv) (`128`-dim `Word2Vec_SPPMI` and OOV-capable `FastText_Subword`, same `10×3` CV & `27k -> 9,956` split protocol):
+- **Within-corpus 10×3 CV**: `FastText_Subword_MLP` reaches `0.9820 ± 0.0024` (A) and `0.9818 ± 0.0025` (B); `Word2Vec_SPPMI_MLP` reaches `0.9819` (A) and `0.9811` (B).
+- **Stronger natural-corpus shift (`A->B`, `B->A`), weaker on short synthetic C**:
+  - On `A->B`, `FastText_Subword_LR` achieves **`0.8793`** F1 (`91.22%` RRS, MCC `0.7414`) and `Word2Vec_SPPMI_LR` reaches **`0.8636`** F1 — both exceeding every sparse classical TF-IDF model on `A->B` (best classical: `0.8627`). On `B->A`, `Word2Vec_SPPMI_MLP` reaches **`0.9201`** F1 (`93.78%` RRS, MCC `0.8370`).
+  - Conversely, on short synthetic Corpus C (`24.99` mean tokens), mean-pooled 128-dim dense vectors lose sharp keyword recall (`0.2958–0.5645` recall -> `0.4565–0.7214` F1, dragging mean RRS down to `81.92%` for `B | FastText_Subword_MLP` vs `96.36%` for `B | Text | XGBoost`).
+- **DistilBERT fine-tune (`src/stretch_dl.py --mode distilbert`)**: Implemented with `AutoModelForSequenceClassification` (`distilbert-base-uncased`). On this Windows 11 host, `torch==2.15.0+cpu` is blocked at load time by Windows Application Control (`OSError: [WinError 4551]` on `torch_python.dll`), and `gensim` lacks a Windows Python 3.14 wheel without MSVC; use [`Dockerfile.dl`](Dockerfile.dl) on Docker/Linux to run DistilBERT cleanly inside a Linux container.
+
 ---
 
 ## 5. Publication Figures
@@ -180,10 +193,16 @@ Built with **FastAPI + Jinja2 + SQLite** ([`app/main.py`](app/main.py)):
 # Run locally
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
-# Build & run with Docker (after generating models via `make evaluate`)
+# Build & run with Docker Desktop (after installing Docker Desktop + generating models via `make evaluate`)
 docker build -t spam-shift-app .
-docker run -p 8000:8000 spam-shift-app
+docker run --rm -p 8000:8000 spam-shift-app
+
+# Optional: run DistilBERT + DL stretch benchmarks in Linux container (bypasses Windows App Control)
+docker build -f Dockerfile.dl -t spam-shift-dl .
+docker run --rm -v "${PWD}/data:/app/data" -v "${PWD}/results:/app/results" spam-shift-dl
 ```
+
+> **Windows Note on Docker Desktop**: Non-interactive automated installs cannot click through Windows UAC (`exit code 4294967291`). Run the cached installer as Administrator (`%LOCALAPPDATA%\Temp\WinGet\Docker.DockerDesktop.4.101.0\Docker Desktop Installer.exe`), accept UAC + reboot if prompted, start Docker Desktop once, then run the `docker build` / `docker run` commands above from `spam-shift-project/`.
 
 ---
 

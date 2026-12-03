@@ -1,0 +1,18 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HOME=/app/.cache/huggingface
+
+COPY requirements.txt requirements-dl.txt ./
+RUN pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple torch transformers && \
+    python -c "import nltk; nltk.download('stopwords', quiet=True)"
+
+COPY src/ ./src/
+
+# Mount data/ and results/ at runtime:
+#   docker run --rm -v "${PWD}/data:/app/data" -v "${PWD}/results:/app/results" spam-shift-dl
+CMD ["python", "-u", "src/stretch_dl.py", "--mode", "all"]
