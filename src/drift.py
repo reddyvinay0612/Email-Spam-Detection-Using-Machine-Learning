@@ -246,8 +246,10 @@ def retrain_with_promotion_gate(
     }
 
     if promoted:
-        versioned_model = MODELS_DIR / f"model_{new_version}.joblib"
-        versioned_meta = MODELS_DIR / f"model_{new_version}.metadata.json"
+        version_dir = model_path.parent
+        version_dir.mkdir(parents=True, exist_ok=True)
+        versioned_model = version_dir / f"model_{new_version}.joblib"
+        versioned_meta = version_dir / f"model_{new_version}.metadata.json"
         joblib.dump(cand_pipe, versioned_model)
         joblib.dump(cand_pipe, model_path)
         meta_payload = {
