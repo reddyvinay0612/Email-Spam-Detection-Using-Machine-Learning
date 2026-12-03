@@ -33,10 +33,11 @@ spam-shift-project/
 │   ├── templates/                 # Fallback Jinja2 templates (index, check, result, about, base)
 │   └── static/
 │       ├── style.css
-│       └── dist/                  # Compiled Vite + React 19 production bundle & custom images
-├── frontend/                      # Source React SPA (Vite, Framer Motion, Lucide Icons, presets)
-│   ├── src/components/            # HeroOverviewPage, ScannerPage, ShiftObservatoryPage, etc.
-│   └── public/images/             # Custom dark-mode 3D illustrations (shift-domains, evasion-defense)
+│       └── dist/                  # Compiled Vite + React 19 bundle + favicon.svg
+├── frontend/                      # Source React SPA (Vite, Lucide Icons)
+│   ├── src/components/            # Overview, Scanner, Shift Lab, Security, Research, Legal pages
+│   └── public/favicon.svg         # Geometric vector shield favicon
+├── Caddyfile                      # Automatic HTTPS reverse proxy config for custom domain
 ├── notebooks/
 │   ├── 01_eda.ipynb
 │   ├── 02_within_corpus.ipynb
@@ -189,14 +190,15 @@ All 9 figures in [`results/figures/`](results/figures/):
 
 ## 6. Interactive React Web Application & Docker Deployment
 
-Built with **React 19 + Vite + Framer Motion + FastAPI + SQLite** ([`frontend/src/App.jsx`](frontend/src/App.jsx), [`app/main.py`](app/main.py)):
-- **5-Workspace SPA (`app/static/dist/`)**:
-  1. **Overview (`/`)**: Animated SVG Neural Packet Shield hero, KPI strip, 3-corpus provenance anatomy, and interactive workspace showcase with custom 3D dark-mode illustrations.
-  2. **Live Threat & Shift Scanner (`/check`)**: 1-click attack/shift presets, drag-and-drop `.eml` uploader (`POST /api/predict-eml`), 6-model switcher (defaulting to `default_best_retention`: `B | Text | XGBoost`, `96.36%` mean RRS), **Defense ON vs. OFF side-by-side comparison**, animated SVG Threat Confidence Gauge, diverging local attribution bars, sanitized token inspector, and `"This was wrong"` SQLite feedback logging.
-  3. **Shift Observatory (`/shift`)**: Live cross-corpus transfer explorer (`A->B`, `B->A`, `A->C`, `B->C`, Extended `5×6 N×N`, Non-Degenerate RRS Leaderboard, `Word2Vec` & `FastText` embeddings), clickable `2×2` confusion matrix diagnostic, and interactive SVG few-shot threshold calibration curve (`100 -> 500 -> 1,000` labels).
-  4. **Defense & Drift Studio (`/security`)**: Animated evasion grouped comparison (`hidden_text_salting`, `word_salad`, `obfuscation`, `multilingual_mixing`), PSI/KS covariate drift telemetry, external promotion gate verdict, and live SQLite feedback queue.
-  5. **Research Gallery (`/research`)**: Lightbox-zoomable gallery of all 9 matplotlib/seaborn publication figures (`/figures/*`), Friedman significance table, and study limitations.
-- Endpoints: `GET /`, `/check`, `/shift`, `/security`, `/research`, `/about`, `GET /health`, `GET /api/overview`, `GET /api/feedback`, `POST /predict`, `POST /api/predict-eml`, `POST /feedback`.
+Built with **React 19 + Vite + FastAPI + SQLite** ([`frontend/src/App.jsx`](frontend/src/App.jsx), [`app/main.py`](app/main.py)):
+- **Workspaces (`app/static/dist/`)**:
+  1. **Overview (`/`)**: Data-driven KPIs and benchmark bars computed dynamically from `/api/overview`, 3-corpus provenance profiles, and leakage-safe pipeline architecture.
+  2. **Scanner (`/check`)**: Sample payload presets, drag-and-drop `.eml` parser (`POST /api/predict-eml`), 6-model switcher (defaulting to `default_best_retention`: `B | Text | XGBoost`, `96.36%` mean RRS), **Compare Defense ON vs. OFF**, confidence gauge, local attribution bars, sanitized token inspector, and `"Report Wrong Prediction"` SQLite feedback logging.
+  3. **Shift Lab (`/shift`)**: Live cross-corpus transfer explorer (`A->B`, `B->A`, `A->C`, `B->C`, Extended `5×6 N×N`, Non-Degenerate RRS Leaderboard, `Word2Vec` & `FastText` embeddings), Jaccard vs. directional coverage table, clickable `2×2` confusion matrix diagnostic, and SVG few-shot calibration curve (`100 -> 500 -> 1,000` labels).
+  4. **Defense & Drift (`/security`)**: Evasion benchmark bars (`hidden_text_salting`, `word_salad`, `obfuscation`, `multilingual_mixing`), PSI/KS covariate drift telemetry, external promotion gate verdict, and SQLite feedback queue.
+  5. **Figures & Stats (`/research`)**: Zoomable gallery of all 9 matplotlib/seaborn publication figures (`/figures/*`), Friedman significance table, and study limitations.
+  6. **Legal & Pre-Launch (`/privacy`, `/terms`, `/favicon.svg`)**: Explicit Privacy Policy, Terms and Conditions, SVG favicon, and `CUSTOM_DOMAIN` / `ALLOWED_HOSTS` / [`Caddyfile`](Caddyfile) custom-domain configuration (`domain_connected: false` until operator domain DNS is attached).
+- Endpoints: `GET /`, `/check`, `/shift`, `/security`, `/research`, `/about`, `/privacy`, `/terms`, `/favicon.ico`, `GET /health`, `GET /api/overview`, `GET /api/feedback`, `POST /predict`, `POST /api/predict-eml`, `POST /feedback`.
 
 ```bash
 # Run locally

@@ -1,0 +1,10 @@
+# Automatic HTTPS reverse proxy configuration for custom domain deployment.
+# Usage with your domain DNS A/AAAA record pointed to your server:
+#   CUSTOM_DOMAIN=spamcheck.yourdomain.com caddy run --config Caddyfile
+{$CUSTOM_DOMAIN:localhost} {
+	encode gzip zstd
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Real-IP {remote_host}
+	}
+}

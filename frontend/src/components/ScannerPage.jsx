@@ -1,5 +1,4 @@
 import React, { useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,14 +6,12 @@ import {
   ChevronUp,
   Cpu,
   FileUp,
-  FlaskConical,
   GitCompare,
   Lock,
   Send,
   Shield,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { EMAIL_PRESETS } from "../data/presets";
 
@@ -22,13 +19,13 @@ function ThreatGauge({ probability, label, scoreType, rawScore }) {
   const isSpam = label === "SPAM";
   const pct = Math.max(0, Math.min(100, Math.round((probability ?? 0) * 1000) / 10));
   const radius = 78;
-  const circumference = Math.PI * radius; // semicircle
+  const circumference = Math.PI * radius;
   const strokeDashoffset = circumference * (1 - pct / 100);
-  const strokeColor = isSpam ? "#f43f5e" : "#10b981";
+  const strokeColor = isSpam ? "#ef4444" : "#10b981";
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "0.5rem 0" }}>
-      <svg viewBox="0 0 200 118" style={{ width: 220, height: 130, overflow: "visible" }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", padding: "0.4rem 0" }}>
+      <svg viewBox="0 0 200 116" style={{ width: 220, height: 128, overflow: "visible" }}>
         <path
           d="M 22 102 A 78 78 0 0 1 178 102"
           fill="none"
@@ -36,17 +33,15 @@ function ThreatGauge({ probability, label, scoreType, rawScore }) {
           strokeWidth="14"
           strokeLinecap="round"
         />
-        <motion.path
+        <path
           d="M 22 102 A 78 78 0 0 1 178 102"
           fill="none"
           stroke={strokeColor}
           strokeWidth="14"
           strokeLinecap="round"
           strokeDasharray={circumference}
-          initial={{ strokeDashoffset: circumference }}
-          animate={{ strokeDashoffset }}
-          transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-          style={{ filter: `drop-shadow(0 0 10px ${strokeColor}66)` }}
+          strokeDashoffset={strokeDashoffset}
+          style={{ transition: "stroke-dashoffset 0.45s ease" }}
         />
         <text
           x="100"
@@ -55,7 +50,7 @@ function ThreatGauge({ probability, label, scoreType, rawScore }) {
           fill={strokeColor}
           fontSize="24"
           fontWeight="700"
-          fontFamily="JetBrains Mono, monospace"
+          fontFamily="IBM Plex Mono, monospace"
         >
           {pct.toFixed(1)}%
         </text>
@@ -65,17 +60,17 @@ function ThreatGauge({ probability, label, scoreType, rawScore }) {
           textAnchor="middle"
           fill="#94a3b8"
           fontSize="10"
-          fontFamily="Plus Jakarta Sans, sans-serif"
+          fontFamily="IBM Plex Sans, sans-serif"
         >
-          SPAM CONFIDENCE ({scoreType === "decision_margin" ? `margin ${rawScore}` : `p=${probability}`})
+          SPAM SCORE ({scoreType === "decision_margin" ? `margin ${rawScore}` : `p=${probability}`})
         </text>
       </svg>
 
       <div
-        className={`badge ${isSpam ? "badge-crimson" : "badge-emerald"}`}
-        style={{ fontSize: "0.9rem", padding: "0.38rem 1rem", marginTop: -4 }}
+        className={`tag ${isSpam ? "tag-crimson" : "tag-emerald"}`}
+        style={{ fontSize: "0.88rem", padding: "0.35rem 0.95rem", marginTop: -2 }}
       >
-        {isSpam ? <ShieldAlert size={16} /> : <ShieldCheck size={16} />}
+        {isSpam ? <ShieldAlert size={15} /> : <ShieldCheck size={15} />}
         <span>VERDICT: {label}</span>
       </div>
     </div>
@@ -99,7 +94,7 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
   const runScan = async (overrideDefense = null) => {
     const trimmed = emailText.trim();
     if (!trimmed) {
-      setError("Please paste email text / HTML or drop a .eml file first.");
+      setError("Paste email text / HTML or upload a .eml file first.");
       return;
     }
     setError("");
@@ -122,8 +117,7 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
         const errBody = await res.json().catch(() => ({}));
         throw new Error(errBody.detail || `Server returned ${res.status}`);
       }
-      const data = await res.json();
-      setResult(data);
+      setResult(await res.json());
     } catch (e) {
       setError(e.message || "Prediction request failed.");
     } finally {
@@ -157,7 +151,7 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
       setResult(defenseOn ? onData : offData);
       setAbCompare({ on: onData, off: offData });
     } catch (e) {
-      setError(e.message || "A/B comparison failed.");
+      setError(e.message || "Comparison failed.");
     } finally {
       setLoading(false);
     }
@@ -185,7 +179,7 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
       }
       setResult(data);
     } catch (e) {
-      setError(e.message || "Could not parse .eml upload.");
+      setError(e.message || "Could not parse .eml file.");
     } finally {
       setLoading(false);
     }
@@ -223,26 +217,22 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
 
   return (
     <div className="container-xl" style={{ paddingTop: "2rem", paddingBottom: "4rem" }}>
-      <div style={{ marginBottom: "1.4rem" }}>
-        <div className="badge badge-cyan" style={{ marginBottom: "0.45rem" }}>
-          <Sparkles size={12} /> Interactive Inference &amp; Explainability
-        </div>
-        <h1 style={{ fontSize: "1.85rem", marginBottom: "0.35rem" }}>
-          Live Email Threat &amp; Shift Scanner
-        </h1>
-        <p style={{ color: "var(--text-secondary)", margin: 0, maxWidth: "68ch", fontSize: "0.93rem" }}>
-          Test raw text, HTML payloads, or <code>.eml</code> archives across all 6 trained cross-corpus models,
-          inspect local contributing tokens, and toggle BeautifulSoup HTML hidden-text stripping live.
+      <div style={{ marginBottom: "1.25rem" }}>
+        <span className="tag tag-sky" style={{ marginBottom: "0.4rem" }}>Live Inference &amp; Explainability</span>
+        <h1 style={{ fontSize: "1.7rem", marginBottom: "0.3rem" }}>Email Scanner &amp; Sanitization Inspector</h1>
+        <p style={{ color: "var(--text-secondary)", margin: 0, maxWidth: "68ch", fontSize: "0.9rem" }}>
+          Inspect raw email text, HTML bodies, or <code>.eml</code> files across all trained cross-corpus models,
+          review local feature attributions, and compare BeautifulSoup hidden-text stripping ON vs. OFF.
         </p>
       </div>
 
       {/* Presets Strip */}
       <div
-        className="glass-panel"
-        style={{ padding: "0.9rem 1.05rem", marginBottom: "1.25rem", display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}
+        className="panel"
+        style={{ padding: "0.8rem 1rem", marginBottom: "1.15rem", display: "flex", alignItems: "center", gap: "0.55rem", flexWrap: "wrap" }}
       >
-        <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 5 }}>
-          <FlaskConical size={14} color="#22d3ee" /> Quick Presets:
+        <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)" }}>
+          Sample Payloads:
         </span>
         {EMAIL_PRESETS.map((p) => (
           <button
@@ -251,32 +241,27 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
               setEmailText(p.text);
               setError("");
             }}
-            className="btn-ghost"
-            style={{ padding: "0.36rem 0.72rem", fontSize: "0.78rem", borderRadius: 8 }}
+            className="btn-secondary"
+            style={{ padding: "0.34rem 0.68rem", fontSize: "0.77rem" }}
           >
             <span>{p.label}</span>
-            <span className={`badge badge-${p.tone}`} style={{ fontSize: "0.66rem", padding: "0.1rem 0.42rem" }}>
-              {p.badge}
-            </span>
           </button>
         ))}
       </div>
 
-      {/* Main Split Workspace */}
+      {/* Main Split Grid */}
       <div
         style={{
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))",
-          gap: "1.25rem",
+          gap: "1.2rem",
           alignItems: "start",
         }}
       >
-        {/* Left: Input + Model Controls */}
-        <div className="glass-panel" style={{ padding: "1.25rem", position: "relative" }}>
-          {loading && <div className="scan-beam-overlay" />}
-
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.65rem" }}>
-            <label style={{ fontSize: "0.86rem", fontWeight: 700 }}>
+        {/* Left: Input & Controls */}
+        <div className="panel" style={{ padding: "1.2rem" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.55rem" }}>
+            <label htmlFor="email-body-input" style={{ fontSize: "0.85rem", fontWeight: 700 }}>
               Raw Email / HTML Body
             </label>
             <span className="mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
@@ -285,26 +270,27 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
           </div>
 
           <textarea
+            id="email-body-input"
             value={emailText}
             onChange={(e) => setEmailText(e.target.value)}
             rows={10}
             placeholder="Paste email subject, plain text, or raw HTML body..."
             style={{
               width: "100%",
-              borderRadius: 12,
-              border: "1px solid var(--border-subtle)",
-              background: "rgba(5, 8, 17, 0.85)",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--bg-base)",
               color: "var(--text-primary)",
-              padding: "0.9rem",
+              padding: "0.85rem",
               fontFamily: "var(--font-mono)",
-              fontSize: "0.82rem",
+              fontSize: "0.81rem",
               resize: "vertical",
               outline: "none",
-              marginBottom: "0.9rem",
+              marginBottom: "0.85rem",
             }}
           />
 
-          {/* Drag & Drop .eml Dropzone */}
+          {/* .eml Dropzone */}
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -319,27 +305,24 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
             }}
             onClick={() => fileInputRef.current?.click()}
             style={{
-              border: `1.5px dashed ${dragOver ? "#22d3ee" : "rgba(148, 163, 184, 0.25)"}`,
-              background: dragOver ? "rgba(34, 211, 238, 0.08)" : "rgba(15, 23, 42, 0.48)",
-              borderRadius: 12,
-              padding: "0.75rem 1rem",
+              border: `1.5px dashed ${dragOver ? "var(--sky)" : "var(--border-strong)"}`,
+              background: dragOver ? "rgba(56, 189, 248, 0.08)" : "var(--bg-subtle)",
+              borderRadius: 8,
+              padding: "0.7rem 0.9rem",
               cursor: "pointer",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               gap: "0.75rem",
-              marginBottom: "1rem",
-              transition: "all 0.16s ease",
+              marginBottom: "0.95rem",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
-              <FileUp size={18} color="#22d3ee" />
+            <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+              <FileUp size={17} color="#38bdf8" />
               <div>
-                <div style={{ fontSize: "0.82rem", fontWeight: 600 }}>
-                  Drop or upload a <code>.eml</code> RFC-5322 email file
-                </div>
-                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                  Extracts headers, text/plain &amp; text/html MIME parts automatically
+                <div style={{ fontSize: "0.81rem", fontWeight: 600 }}>Upload or drop a .eml file</div>
+                <div style={{ fontSize: "0.71rem", color: "var(--text-muted)" }}>
+                  Parses RFC-5322 Subject and text/plain or text/html body
                 </div>
               </div>
             </div>
@@ -353,55 +336,54 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
                 if (f) handleEmlUpload(f);
               }}
             />
-            <span className="badge badge-cyan">Browse .eml</span>
+            <span className="tag tag-sky">Browse .eml</span>
           </div>
 
-          {/* Model Selection & Defense Switch */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-              gap: "0.85rem",
-              marginBottom: "1.05rem",
-            }}
-          >
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0.8rem", marginBottom: "1rem" }}>
             <div>
-              <label style={{ display: "block", fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: 6 }}>
-                <Cpu size={13} style={{ verticalAlign: "-2px" }} /> Classifier Artifact
+              <label htmlFor="model-select" style={{ display: "block", fontSize: "0.76rem", color: "var(--text-secondary)", marginBottom: 6 }}>
+                <Cpu size={12} style={{ verticalAlign: "-2px" }} /> Classifier Model
               </label>
               <select
+                id="model-select"
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
                 style={{
                   width: "100%",
-                  padding: "0.62rem 0.75rem",
-                  borderRadius: 10,
-                  background: "rgba(5, 8, 17, 0.9)",
-                  border: "1px solid var(--border-subtle)",
+                  padding: "0.58rem 0.72rem",
+                  borderRadius: 8,
+                  background: "var(--bg-base)",
+                  border: "1px solid var(--border)",
                   color: "var(--text-primary)",
-                  fontSize: "0.82rem",
+                  fontSize: "0.81rem",
                 }}
               >
                 {models.length > 0 ? (
                   models.map((m) => (
                     <option key={m.tag} value={m.tag}>
                       {m.model_name} ({m.feature_config}, Src {m.source_corpus}
-                      {m.is_default ? ` · DEFAULT ${m.mean_cross_rrs_pct}% RRS` : ""})
+                      {m.is_default ? ` | DEFAULT ${m.mean_cross_rrs_pct}% RRS` : ""})
                     </option>
                   ))
                 ) : (
-                  <option value="default_best_retention">XGBoost (Text, Source B · Default 96.36% RRS)</option>
+                  <option value="default_best_retention">XGBoost (Text, Source B | Default)</option>
                 )}
               </select>
             </div>
 
             <div
               onClick={() => setDefenseOn((prev) => !prev)}
+              role="switch"
+              aria-checked={defenseOn}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === " " || e.key === "Enter") setDefenseOn((prev) => !prev);
+              }}
               style={{
-                padding: "0.62rem 0.85rem",
-                borderRadius: 10,
-                border: `1px solid ${defenseOn ? "rgba(16, 185, 129, 0.4)" : "rgba(244, 63, 94, 0.35)"}`,
-                background: defenseOn ? "rgba(16, 185, 129, 0.08)" : "rgba(244, 63, 94, 0.08)",
+                padding: "0.58rem 0.8rem",
+                borderRadius: 8,
+                border: `1px solid ${defenseOn ? "rgba(16, 185, 129, 0.4)" : "rgba(239, 68, 68, 0.35)"}`,
+                background: defenseOn ? "rgba(16, 185, 129, 0.08)" : "rgba(239, 68, 68, 0.08)",
                 cursor: "pointer",
                 display: "flex",
                 alignItems: "center",
@@ -410,34 +392,33 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
               }}
             >
               <div>
-                <div style={{ fontSize: "0.8rem", fontWeight: 700, color: defenseOn ? "#6ee7b7" : "#fda4af" }}>
-                  HTML Defense: {defenseOn ? "ENABLED" : "BYPASSED"}
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, color: defenseOn ? "#6ee7b7" : "#fca5a5" }}>
+                  HTML Defense: {defenseOn ? "ENABLED" : "OFF"}
                 </div>
                 <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>
-                  Strip hidden text &amp; normalize leetspeak
+                  Strip hidden text &amp; leetspeak
                 </div>
               </div>
               <div
                 style={{
-                  width: 40,
-                  height: 22,
+                  width: 38,
+                  height: 20,
                   borderRadius: 99,
                   background: defenseOn ? "#10b981" : "#475569",
                   position: "relative",
                   flexShrink: 0,
-                  transition: "background 0.2s",
                 }}
               >
                 <span
                   style={{
                     position: "absolute",
-                    top: 3,
-                    left: defenseOn ? 21 : 3,
+                    top: 2,
+                    left: defenseOn ? 20 : 2,
                     width: 16,
                     height: 16,
                     borderRadius: "50%",
                     background: "#fff",
-                    transition: "left 0.18s ease",
+                    transition: "left 0.15s ease",
                   }}
                 />
               </div>
@@ -445,282 +426,248 @@ export default function ScannerPage({ overview, onFeedbackRecorded }) {
           </div>
 
           {error && (
-            <div className="badge badge-crimson" style={{ width: "100%", borderRadius: 10, padding: "0.6rem 0.85rem", marginBottom: "0.9rem" }}>
-              <AlertTriangle size={15} /> {error}
+            <div className="tag tag-crimson" style={{ width: "100%", padding: "0.55rem 0.8rem", marginBottom: "0.85rem" }}>
+              <AlertTriangle size={14} /> {error}
             </div>
           )}
 
-          {/* Action Buttons */}
-          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: "0.7rem", flexWrap: "wrap" }}>
             <button className="btn-primary" disabled={loading} onClick={() => runScan()} style={{ flex: 1 }}>
-              <Send size={16} />
-              {loading ? "Analyzing Payload..." : "Run Classification"}
+              <Send size={15} />
+              {loading ? "Evaluating..." : "Run Classification"}
             </button>
-            <button
-              className="btn-ghost"
-              disabled={loading}
-              onClick={runAbDefenseCompare}
-              title="Compare prediction with HTML Defense ON vs OFF"
-            >
-              <GitCompare size={16} />
+            <button className="btn-secondary" disabled={loading} onClick={runAbDefenseCompare}>
+              <GitCompare size={15} />
               Compare Defense ON vs OFF
             </button>
           </div>
         </div>
 
-        {/* Right: Results, Explainability, Warning Flags & Feedback */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "1.1rem" }}>
-          <AnimatePresence mode="wait">
-            {!result ? (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className="glass-panel"
-                style={{ padding: "2.4rem 1.5rem", textAlign: "center" }}
-              >
-                <Shield size={42} color="#22d3ee" style={{ marginBottom: "0.75rem", opacity: 0.85 }} />
-                <h3 style={{ fontSize: "1.15rem", marginBottom: "0.4rem" }}>Ready to Inspect Incoming Mail</h3>
-                <p style={{ color: "var(--text-secondary)", fontSize: "0.88rem", margin: 0 }}>
-                  Click <strong>Run Classification</strong> (or <strong>Compare Defense ON vs OFF</strong> on the
-                  pre-loaded Hidden-Text HTML Attack) to view real-time probability, warning flags, and token attributions.
-                </p>
-              </motion.div>
-            ) : (
-              <motion.div
-                key={`${result.email_hash}-${result.label}-${result.defensive_normalization}`}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.28 }}
-                style={{ display: "flex", flexDirection: "column", gap: "1rem" }}
-              >
-                {/* Verdict Card */}
-                <div className="glass-panel-glow" style={{ padding: "1.25rem" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-                    <span className="mono" style={{ fontSize: "0.73rem", color: "var(--text-secondary)" }}>
-                      SHA-256: {result.email_hash.slice(0, 16)}...
-                    </span>
-                    <span className="badge badge-cyan mono">
-                      {result.model_meta?.model_name || result.model_tag} · {result.inference_ms ?? "<10"} ms
-                    </span>
-                  </div>
-
-                  <ThreatGauge
-                    probability={result.spam_probability}
-                    label={result.label}
-                    scoreType={result.score_type}
-                    rawScore={result.raw_score}
-                  />
-
-                  {/* Side-by-Side A/B Defense Result if triggered */}
-                  {abCompare && (
-                    <div
-                      style={{
-                        marginTop: "0.85rem",
-                        padding: "0.75rem",
-                        borderRadius: 12,
-                        background: "rgba(15, 23, 42, 0.72)",
-                        border: "1px solid rgba(34, 211, 238, 0.28)",
-                        display: "grid",
-                        gridTemplateColumns: "1fr 1fr",
-                        gap: "0.75rem",
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: "0.72rem", color: "#6ee7b7", fontWeight: 700 }}>Defense ENABLED</div>
-                        <div className="mono" style={{ fontSize: "0.95rem", fontWeight: 700 }}>
-                          {abCompare.on.label} ({(abCompare.on.spam_probability * 100).toFixed(1)}%)
-                        </div>
-                        <div style={{ fontSize: "0.71rem", color: "var(--text-muted)" }}>
-                          {abCompare.on.hidden_chars_removed || 0} hidden chars stripped
-                        </div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: "0.72rem", color: "#fda4af", fontWeight: 700 }}>Defense BYPASSED</div>
-                        <div className="mono" style={{ fontSize: "0.95rem", fontWeight: 700 }}>
-                          {abCompare.off.label} ({(abCompare.off.spam_probability * 100).toFixed(1)}%)
-                        </div>
-                        <div style={{ fontSize: "0.71rem", color: "var(--text-muted)" }}>
-                          Raw unstripped HTML payload
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Warning Flags */}
-                  <div style={{ marginTop: "0.9rem" }}>
-                    <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.45rem" }}>
-                      SECURITY &amp; ARTIFACT FLAGS
-                    </div>
-                    {result.warning_flags?.length > 0 ? (
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.45rem" }}>
-                        {result.warning_flags.map((w, idx) => (
-                          <span key={idx} className="badge badge-amber">
-                            <AlertTriangle size={12} /> {w}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className="badge badge-emerald">
-                        <CheckCircle2 size={12} /> No evasion or placeholder anomalies flagged
-                      </span>
-                    )}
-                  </div>
+        {/* Right: Results */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+          {!result ? (
+            <div className="panel" style={{ padding: "2.2rem 1.4rem", textAlign: "center" }}>
+              <Shield size={36} color="#38bdf8" style={{ marginBottom: "0.65rem" }} />
+              <h3 style={{ fontSize: "1.08rem", marginBottom: "0.35rem" }}>No Classification Executed Yet</h3>
+              <p style={{ color: "var(--text-secondary)", fontSize: "0.86rem", margin: 0 }}>
+                Run classification or compare HTML defense ON vs. OFF to inspect probabilities, security flags, raw
+                metadata counts, and top local attributions.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="panel-elevated" style={{ padding: "1.2rem" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+                  <span className="mono" style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>
+                    SHA-256: {result.email_hash.slice(0, 16)}...
+                  </span>
+                  <span className="tag tag-sky mono">
+                    {result.model_meta?.model_name || result.model_tag} | {result.inference_ms ?? 0} ms
+                  </span>
                 </div>
 
-                {/* Metadata + Top Contributing Terms */}
-                <div className="glass-panel" style={{ padding: "1.2rem" }}>
-                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.65rem" }}>
-                    EXTRACTED RAW METADATA (PRE-CLEANING)
-                  </div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "0.45rem", marginBottom: "1.1rem" }}>
-                    {[
-                      ["URLs", result.metadata?.url_count],
-                      ["Emails", result.metadata?.email_count],
-                      ["Digits", result.metadata?.digit_count],
-                      ["!", result.metadata?.exclamation_count],
-                      ["$", result.metadata?.dollar_count],
-                      ["#", result.metadata?.hash_count],
-                    ].map(([k, v]) => (
-                      <div
-                        key={k}
-                        style={{
-                          textAlign: "center",
-                          padding: "0.45rem 0.25rem",
-                          borderRadius: 9,
-                          background: "rgba(15, 23, 42, 0.72)",
-                          border: "1px solid var(--border-subtle)",
-                        }}
-                      >
-                        <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>{k}</div>
-                        <div className="mono" style={{ fontSize: "0.95rem", fontWeight: 700, color: v > 0 ? "#67e8f9" : "var(--text-secondary)" }}>
-                          {v ?? 0}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                <ThreatGauge
+                  probability={result.spam_probability}
+                  label={result.label}
+                  scoreType={result.score_type}
+                  rawScore={result.raw_score}
+                />
 
-                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.65rem" }}>
-                    TOP LOCAL FEATURE ATTRIBUTIONS
-                  </div>
-                  {result.top_terms?.length > 0 ? (
-                    <div style={{ display: "flex", flexDirection: "column", gap: "0.48rem" }}>
-                      {result.top_terms.map((t, i) => {
-                        const pct = Math.max(8, (Math.abs(t.contribution) / maxContrib) * 100);
-                        const barColor =
-                          t.direction === "spam_indicator"
-                            ? "#f43f5e"
-                            : t.direction === "ham_indicator"
-                            ? "#10b981"
-                            : "#22d3ee";
-                        return (
-                          <div key={i} style={{ display: "grid", gridTemplateColumns: "120px 1fr 78px", gap: "0.6rem", alignItems: "center" }}>
-                            <span className="mono" style={{ fontSize: "0.76rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {t.feature}
-                            </span>
-                            <div style={{ height: 8, borderRadius: 99, background: "rgba(148,163,184,0.12)", overflow: "hidden" }}>
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${pct}%` }}
-                                transition={{ duration: 0.45, delay: i * 0.04 }}
-                                style={{ height: "100%", borderRadius: 99, background: barColor }}
-                              />
-                            </div>
-                            <span className="mono" style={{ fontSize: "0.72rem", color: "var(--text-secondary)", textAlign: "right" }}>
-                              {t.contribution}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-                      No active vocabulary weights matched for this short input.
-                    </div>
-                  )}
-
-                  {/* Collapsible Sanitizer Output */}
-                  <button
-                    onClick={() => setShowTokens((s) => !s)}
+                {abCompare && (
+                  <div
                     style={{
-                      marginTop: "0.95rem",
-                      background: "transparent",
-                      border: "none",
-                      color: "#67e8f9",
-                      cursor: "pointer",
-                      fontSize: "0.78rem",
-                      fontWeight: 600,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                      padding: 0,
+                      marginTop: "0.85rem",
+                      padding: "0.75rem",
+                      borderRadius: 8,
+                      background: "var(--bg-subtle)",
+                      border: "1px solid var(--border-strong)",
+                      display: "grid",
+                      gridTemplateColumns: "1fr 1fr",
+                      gap: "0.75rem",
                     }}
                   >
-                    {showTokens ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                    {showTokens ? "Hide Normalized Token Stream" : "Inspect Sanitized Text & Stemmed Tokens"}
-                  </button>
-
-                  {showTokens && (
-                    <div
-                      style={{
-                        marginTop: "0.65rem",
-                        padding: "0.75rem",
-                        borderRadius: 10,
-                        background: "rgba(5, 8, 17, 0.85)",
-                        border: "1px solid var(--border-subtle)",
-                        fontSize: "0.74rem",
-                      }}
-                    >
-                      <div style={{ color: "#94a3b8", marginBottom: 4 }}>Visible Text After HTML Strip:</div>
-                      <div className="mono" style={{ color: "#e2e8f0", marginBottom: "0.6rem", wordBreak: "break-word" }}>
-                        {result.sanitized_visible_text || "(empty)"}
+                    <div>
+                      <div style={{ fontSize: "0.72rem", color: "#6ee7b7", fontWeight: 700 }}>Defense ENABLED</div>
+                      <div className="mono" style={{ fontSize: "0.94rem", fontWeight: 700 }}>
+                        {abCompare.on.label} ({(abCompare.on.spam_probability * 100).toFixed(1)}%)
                       </div>
-                      <div style={{ color: "#94a3b8", marginBottom: 4 }}>Stemmed Pipeline Tokens:</div>
-                      <div className="mono" style={{ color: "#67e8f9", wordBreak: "break-word" }}>
-                        {result.clean_text || "(empty)"}
+                      <div style={{ fontSize: "0.71rem", color: "var(--text-muted)" }}>
+                        {abCompare.on.hidden_chars_removed || 0} hidden chars stripped
                       </div>
                     </div>
-                  )}
-                </div>
-
-                {/* Misclassification Feedback Card */}
-                <div
-                  className="glass-panel"
-                  style={{
-                    padding: "1rem 1.2rem",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "0.85rem",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div style={{ maxWidth: "44ch" }}>
-                    <div style={{ fontSize: "0.84rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
-                      <Lock size={14} color="#f59e0b" /> Report Misclassification
-                    </div>
-                    <div style={{ fontSize: "0.74rem", color: "var(--text-secondary)" }}>
-                      Logs only SHA-256 hash, sanitized tokens &amp; corrected label in SQLite for gated retraining.
+                    <div>
+                      <div style={{ fontSize: "0.72rem", color: "#fca5a5", fontWeight: 700 }}>Defense OFF</div>
+                      <div className="mono" style={{ fontSize: "0.94rem", fontWeight: 700 }}>
+                        {abCompare.off.label} ({(abCompare.off.spam_probability * 100).toFixed(1)}%)
+                      </div>
+                      <div style={{ fontSize: "0.71rem", color: "var(--text-muted)" }}>Unstripped HTML payload</div>
                     </div>
                   </div>
-                  {feedbackState ? (
-                    <span className="badge badge-emerald">
-                      <CheckCircle2 size={14} /> Logged Feedback #{feedbackState.feedback_id}
-                    </span>
+                )}
+
+                <div style={{ marginTop: "0.9rem" }}>
+                  <div style={{ fontSize: "0.74rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.4rem" }}>
+                    WARNING FLAGS
+                  </div>
+                  {result.warning_flags?.length > 0 ? (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+                      {result.warning_flags.map((w, idx) => (
+                        <span key={idx} className="tag tag-amber">
+                          <AlertTriangle size={12} /> {w}
+                        </span>
+                      ))}
+                    </div>
                   ) : (
-                    <button
-                      className="btn-ghost"
-                      onClick={submitFeedback}
-                      style={{ borderColor: "rgba(245, 158, 11, 0.45)", color: "#fcd34d", fontSize: "0.82rem" }}
-                    >
-                      This was wrong &mdash; mark as {result.label === "SPAM" ? "HAM" : "SPAM"}
-                    </button>
+                    <span className="tag tag-emerald">
+                      <CheckCircle2 size={12} /> No evasion or placeholder anomalies detected
+                    </span>
                   )}
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              </div>
+
+              <div className="panel" style={{ padding: "1.15rem" }}>
+                <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.55rem" }}>
+                  EXTRACTED RAW METADATA
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: "0.4rem", marginBottom: "1rem" }}>
+                  {[
+                    ["URLs", result.metadata?.url_count],
+                    ["Emails", result.metadata?.email_count],
+                    ["Digits", result.metadata?.digit_count],
+                    ["!", result.metadata?.exclamation_count],
+                    ["$", result.metadata?.dollar_count],
+                    ["#", result.metadata?.hash_count],
+                  ].map(([k, v]) => (
+                    <div
+                      key={k}
+                      style={{
+                        textAlign: "center",
+                        padding: "0.42rem 0.25rem",
+                        borderRadius: 6,
+                        background: "var(--bg-subtle)",
+                        border: "1px solid var(--border)",
+                      }}
+                    >
+                      <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>{k}</div>
+                      <div className="mono" style={{ fontSize: "0.92rem", fontWeight: 700, color: v > 0 ? "var(--sky)" : "var(--text-secondary)" }}>
+                        {v ?? 0}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.55rem" }}>
+                  TOP CONTRIBUTING FEATURES
+                </div>
+                {result.top_terms?.length > 0 ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.42rem" }}>
+                    {result.top_terms.map((t, i) => {
+                      const pct = Math.max(6, (Math.abs(t.contribution) / maxContrib) * 100);
+                      const barColor =
+                        t.direction === "spam_indicator"
+                          ? "#ef4444"
+                          : t.direction === "ham_indicator"
+                          ? "#10b981"
+                          : "#38bdf8";
+                      return (
+                        <div key={i} style={{ display: "grid", gridTemplateColumns: "120px 1fr 78px", gap: "0.55rem", alignItems: "center" }}>
+                          <span className="mono" style={{ fontSize: "0.76rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {t.feature}
+                          </span>
+                          <div style={{ height: 7, borderRadius: 4, background: "rgba(148,163,184,0.14)", overflow: "hidden" }}>
+                            <div style={{ width: `${pct}%`, height: "100%", background: barColor, transition: "width 0.3s ease" }} />
+                          </div>
+                          <span className="mono" style={{ fontSize: "0.72rem", color: "var(--text-secondary)", textAlign: "right" }}>
+                            {t.contribution}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                    No active vocabulary features matched.
+                  </div>
+                )}
+
+                <button
+                  onClick={() => setShowTokens((s) => !s)}
+                  style={{
+                    marginTop: "0.85rem",
+                    background: "transparent",
+                    border: "none",
+                    color: "var(--sky)",
+                    cursor: "pointer",
+                    fontSize: "0.78rem",
+                    fontWeight: 600,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    padding: 0,
+                  }}
+                >
+                  {showTokens ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  {showTokens ? "Hide Sanitized Token Output" : "Inspect Sanitized Text & Stemmed Tokens"}
+                </button>
+
+                {showTokens && (
+                  <div
+                    style={{
+                      marginTop: "0.55rem",
+                      padding: "0.7rem",
+                      borderRadius: 8,
+                      background: "var(--bg-base)",
+                      border: "1px solid var(--border)",
+                      fontSize: "0.74rem",
+                    }}
+                  >
+                    <div style={{ color: "var(--text-muted)", marginBottom: 4 }}>Visible Text After HTML Strip:</div>
+                    <div className="mono" style={{ color: "var(--text-primary)", marginBottom: "0.55rem", wordBreak: "break-word" }}>
+                      {result.sanitized_visible_text || "(empty)"}
+                    </div>
+                    <div style={{ color: "var(--text-muted)", marginBottom: 4 }}>Stemmed Tokens Sent to Model:</div>
+                    <div className="mono" style={{ color: "var(--sky)", wordBreak: "break-word" }}>
+                      {result.clean_text || "(empty)"}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div
+                className="panel"
+                style={{
+                  padding: "0.95rem 1.15rem",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "0.85rem",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div style={{ maxWidth: "46ch" }}>
+                  <div style={{ fontSize: "0.83rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 6 }}>
+                    <Lock size={14} color="#f59e0b" /> Report Misclassification
+                  </div>
+                  <div style={{ fontSize: "0.74rem", color: "var(--text-secondary)" }}>
+                    Logs SHA-256 hash, sanitized tokens, metadata counts, and corrected label in SQLite only.
+                  </div>
+                </div>
+                {feedbackState ? (
+                  <span className="tag tag-emerald">
+                    <CheckCircle2 size={13} /> Recorded #{feedbackState.feedback_id}
+                  </span>
+                ) : (
+                  <button
+                    className="btn-secondary"
+                    onClick={submitFeedback}
+                    style={{ borderColor: "rgba(245, 158, 11, 0.45)", color: "#fcd34d", fontSize: "0.8rem" }}
+                  >
+                    Report Wrong Prediction (Mark {result.label === "SPAM" ? "HAM" : "SPAM"})
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

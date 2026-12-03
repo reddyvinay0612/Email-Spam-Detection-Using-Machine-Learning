@@ -1,9 +1,9 @@
 import React from "react";
-import { motion } from "framer-motion";
 import {
   Activity,
   BarChart3,
   Cpu,
+  Globe,
   Layers,
   ScanSearch,
   ShieldCheck,
@@ -11,23 +11,29 @@ import {
 
 const TABS = [
   { id: "overview", path: "/", label: "Overview", icon: Layers },
-  { id: "check", path: "/check", label: "Live Scanner", icon: ScanSearch },
-  { id: "shift", path: "/shift", label: "Shift Observatory", icon: Activity },
+  { id: "check", path: "/check", label: "Scanner", icon: ScanSearch },
+  { id: "shift", path: "/shift", label: "Shift Lab", icon: Activity },
   { id: "security", path: "/security", label: "Defense & Drift", icon: ShieldCheck },
-  { id: "research", path: "/research", label: "Research Gallery", icon: BarChart3 },
+  { id: "research", path: "/research", label: "Figures & Stats", icon: BarChart3 },
 ];
 
-export default function Navbar({ activeTab, onNavigate, modelCount, feedbackCount, healthOk }) {
+export default function Navbar({
+  activeTab,
+  onNavigate,
+  modelCount,
+  feedbackCount,
+  healthOk,
+  customDomain,
+}) {
   return (
     <header
       style={{
         position: "sticky",
         top: 0,
         zIndex: 40,
-        borderBottom: "1px solid rgba(148, 163, 184, 0.12)",
-        background: "rgba(5, 8, 17, 0.78)",
-        backdropFilter: "blur(18px)",
-        WebkitBackdropFilter: "blur(18px)",
+        borderBottom: "1px solid var(--border)",
+        background: "rgba(11, 15, 23, 0.94)",
+        backdropFilter: "blur(10px)",
       }}
     >
       <div
@@ -37,18 +43,17 @@ export default function Navbar({ activeTab, onNavigate, modelCount, feedbackCoun
           alignItems: "center",
           justifyContent: "space-between",
           gap: "1rem",
-          paddingTop: "0.75rem",
-          paddingBottom: "0.75rem",
+          paddingTop: "0.7rem",
+          paddingBottom: "0.7rem",
           flexWrap: "wrap",
         }}
       >
-        {/* Brand */}
         <button
           onClick={() => onNavigate("overview", "/")}
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.7rem",
+            gap: "0.65rem",
             background: "transparent",
             border: "none",
             cursor: "pointer",
@@ -57,47 +62,33 @@ export default function Navbar({ activeTab, onNavigate, modelCount, feedbackCoun
             textAlign: "left",
           }}
         >
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 11,
-              background: "linear-gradient(135deg, rgba(34,211,238,0.22), rgba(16,185,129,0.18))",
-              border: "1px solid rgba(34,211,238,0.45)",
-              display: "grid",
-              placeItems: "center",
-              boxShadow: "0 0 22px rgba(34,211,238,0.22)",
-            }}
-          >
-            <ShieldCheck size={20} color="#22d3ee" />
-          </div>
+          <img
+            src="/static/dist/favicon.svg"
+            alt="Project Shield Emblem"
+            width={32}
+            height={32}
+            style={{ borderRadius: 6, display: "block" }}
+          />
           <div>
-            <div
-              style={{
-                fontFamily: "var(--font-display)",
-                fontWeight: 700,
-                fontSize: "1.05rem",
-                lineHeight: 1.1,
-              }}
-            >
-              Aegis<span style={{ color: "#22d3ee" }}>Shift</span>
+            <div style={{ fontWeight: 700, fontSize: "0.96rem", lineHeight: 1.15 }}>
+              Robust Spam Detection
             </div>
             <div style={{ fontSize: "0.72rem", color: "var(--text-secondary)" }}>
-              Cross-Corpus Spam Lab
+              Cross-Corpus Shift &amp; Defense Workbench
             </div>
           </div>
         </button>
 
-        {/* Navigation Pills */}
         <nav
+          aria-label="Primary navigation"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.28rem",
-            padding: "0.28rem",
-            borderRadius: 12,
-            background: "rgba(15, 23, 42, 0.72)",
-            border: "1px solid rgba(148, 163, 184, 0.14)",
+            gap: "0.25rem",
+            padding: "0.25rem",
+            borderRadius: 8,
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border)",
             flexWrap: "wrap",
           }}
         >
@@ -109,54 +100,41 @@ export default function Navbar({ activeTab, onNavigate, modelCount, feedbackCoun
                 key={tab.id}
                 onClick={() => onNavigate(tab.id, tab.path)}
                 style={{
-                  position: "relative",
                   display: "inline-flex",
                   alignItems: "center",
-                  gap: "0.42rem",
-                  padding: "0.48rem 0.88rem",
-                  borderRadius: 9,
-                  border: "none",
-                  background: "transparent",
-                  color: isActive ? "#ecfeff" : "#94a3b8",
-                  fontSize: "0.84rem",
+                  gap: "0.4rem",
+                  padding: "0.44rem 0.8rem",
+                  borderRadius: 6,
+                  border: isActive ? "1px solid rgba(56, 189, 248, 0.35)" : "1px solid transparent",
+                  background: isActive ? "rgba(56, 189, 248, 0.12)" : "transparent",
+                  color: isActive ? "#e0f2fe" : "#94a3b8",
+                  fontSize: "0.82rem",
                   fontWeight: isActive ? 600 : 500,
                   cursor: "pointer",
-                  transition: "color 0.16s ease",
+                  transition: "background-color 0.15s ease, color 0.15s ease",
                 }}
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="navActivePill"
-                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      borderRadius: 9,
-                      background:
-                        "linear-gradient(135deg, rgba(6, 182, 212, 0.24), rgba(16, 185, 129, 0.14))",
-                      border: "1px solid rgba(34, 211, 238, 0.42)",
-                      zIndex: -1,
-                    }}
-                  />
-                )}
-                <Icon size={15} />
+                <Icon size={14} />
                 <span>{tab.label}</span>
               </button>
             );
           })}
         </nav>
 
-        {/* Live Backend Telemetry Pill */}
-        <div style={{ display: "flex", alignItems: "center", gap: "0.55rem" }}>
-          <div
-            className={`badge ${healthOk ? "badge-emerald" : "badge-amber"}`}
-            title="Live FastAPI Model Registry & SQLite Feedback DB"
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+          <span
+            className={`tag ${customDomain ? "tag-emerald" : "tag-amber"}`}
+            title="Custom domain configuration status via CUSTOM_DOMAIN env"
           >
-            <Cpu size={13} />
-            <span>{modelCount ?? 6} Models</span>
-            <span style={{ opacity: 0.45 }}>•</span>
+            <Globe size={12} />
+            <span>{customDomain ? customDomain : "Domain: Not Connected"}</span>
+          </span>
+          <span className={`tag ${healthOk ? "tag-sky" : "tag-crimson"}`}>
+            <Cpu size={12} />
+            <span>{modelCount ?? 0} Models</span>
+            <span style={{ opacity: 0.45 }}>|</span>
             <span>{feedbackCount ?? 0} Feedback</span>
-          </div>
+          </span>
         </div>
       </div>
     </header>

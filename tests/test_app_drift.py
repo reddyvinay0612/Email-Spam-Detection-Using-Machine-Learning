@@ -77,6 +77,10 @@ def test_fastapi_endpoints_eml_and_feedback_logging(tmp_path: Path, monkeypatch)
     ov_res = app_main.overview_api()
     assert "models" in ov_res and len(ov_res["models"]) >= 1
     assert "feedback" in ov_res
+    assert "domain_connected" in ov_res
+    assert app_main.favicon().status_code == 200
+    assert app_main.spa_subroutes(_dummy_request("/privacy")).status_code == 200
+    assert app_main.spa_subroutes(_dummy_request("/terms")).status_code == 200
 
     fb_res = app_main.feedback_api(
         app_main.FeedbackRequest(

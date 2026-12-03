@@ -5,6 +5,7 @@ from __future__ import annotations
 import email
 import json
 import math
+import os
 import sys
 import time
 from email import policy
@@ -15,7 +16,8 @@ import joblib
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -30,11 +32,23 @@ from src.models import decision_to_pseudo_prob, get_decision_scores  # noqa: E40
 from src.preprocess import extract_raw_metadata_row, normalize_email_text  # noqa: E402
 from src.robustness import defensive_sanitize_email  # noqa: E402
 
+CUSTOM_DOMAIN: str | None = os.getenv("CUSTOM_DOMAIN", "").strip() or None
+_RAW_ALLOWED = os.getenv("ALLOWED_HOSTS", "").strip()
+
 app = FastAPI(
-    title="Robust Spam Shift Observatory & Web App",
+    title="Robust Spam Email Detection",
     description="Cross-corpus evaluated spam classifier with defensive HTML normalization, shift analytics, and feedback logging.",
     version="2.0.0",
 )
+
+if _RAW_ALLOWED:
+    allowed_list = [h.strip() for h in _RAW_ALLOWED.split(",") if h.strip()]
+    for local_host in ("localhost", "127.0.0.1", "testserver"):
+        if local_host not in allowed_list:
+            allowed_list.append(local_host)
+    if CUSTOM_DOMAIN and CUSTOM_DOMAIN not in allowed_list:
+        allowed_list.append(CUSTOM_DOMAIN)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_list)
 
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
 if FIGURES_DIR.exists():
@@ -43,6 +57,14 @@ templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 _MODEL_CACHE: dict[str, tuple[Any, dict[str, Any]]] = {}
 _SPA_INDEX: Path = APP_DIR / "static" / "dist" / "index.html"
+_FAVICON_FALLBACK_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">'
+    '<rect width="32" height="32" rx="7" fill="#0d1117"/>'
+    '<path d="M16 4.5L25.5 8.5V15.4C25.5 21.1 21.45 25.85 16 27.5C10.55 25.85 6.5 21.1 6.5 15.4V8.5L16 4.5Z" '
+    'fill="#111827" stroke="#0ea5e9" stroke-width="2" stroke-linejoin="round"/>'
+    '<path d="M11.75 16.2L14.6 19.05L20.5 13.15" stroke="#10b981" stroke-width="2.2" '
+    'stroke-linecap="round" stroke-linejoin="round"/></svg>'
+)
 
 _FIGURE_CATALOG: list[dict[str, str]] = [
     {
@@ -288,7 +310,18 @@ def health() -> dict[str, Any]:
         "status": "ok" if registry else "degraded",
         "loaded_models": list(registry.keys()),
         "default_model": default_meta,
+        "custom_domain": CUSTOM_DOMAIN,
+        "domain_connected": bool(CUSTOM_DOMAIN),
     }
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+@app.get("/favicon.svg", include_in_schema=False)
+def favicon() -> Response:
+    dist_icon = APP_DIR / "static" / "dist" / "favicon.svg"
+    if dist_icon.exists():
+        return Response(content=dist_icon.read_bytes(), media_type="image/svg+xml")
+    return Response(content=_FAVICON_FALLBACK_SVG, media_type="image/svg+xml")
 
 
 @app.post("/predict")
@@ -362,6 +395,8 @@ def overview_api() -> dict[str, Any]:
 
     return {
         "models": models_list,
+        "custom_domain": CUSTOM_DOMAIN,
+        "domain_connected": bool(CUSTOM_DOMAIN),
         "feedback": get_feedback_summary(FEEDBACK_DB_PATH),
         "environment": _read_json_file(RESULTS_DIR / "environment.json"),
         "drift_report": _read_json_file(TABLES_DIR / "drift_report.json"),
@@ -499,5 +534,7 @@ def about_page(request: Request) -> HTMLResponse:
 @app.get("/shift", response_class=HTMLResponse)
 @app.get("/security", response_class=HTMLResponse)
 @app.get("/research", response_class=HTMLResponse)
+@app.get("/privacy", response_class=HTMLResponse)
+@app.get("/terms", response_class=HTMLResponse)
 def spa_subroutes(request: Request) -> HTMLResponse:
     return home_page(request)

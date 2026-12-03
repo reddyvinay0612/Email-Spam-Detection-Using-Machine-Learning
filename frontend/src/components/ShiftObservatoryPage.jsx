@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { motion } from "framer-motion";
 import { Activity, AlertTriangle, Award, Layers } from "lucide-react";
 
-function rrsColor(rrs, nearCollapse) {
-  if (nearCollapse) return { bg: "rgba(244, 63, 94, 0.22)", fg: "#fda4af" };
-  if (rrs == null) return { bg: "rgba(148, 163, 184, 0.1)", fg: "#94a3b8" };
-  if (rrs >= 94) return { bg: "rgba(16, 185, 129, 0.22)", fg: "#6ee7b7" };
-  if (rrs >= 88) return { bg: "rgba(34, 211, 238, 0.18)", fg: "#67e8f9" };
-  if (rrs >= 75) return { bg: "rgba(245, 158, 11, 0.18)", fg: "#fcd34d" };
-  return { bg: "rgba(244, 63, 94, 0.18)", fg: "#fda4af" };
+function rrsStyle(rrs, nearCollapse) {
+  if (nearCollapse) return { bg: "rgba(239, 68, 68, 0.18)", fg: "#fca5a5" };
+  if (rrs == null) return { bg: "rgba(148, 163, 184, 0.12)", fg: "#94a3b8" };
+  if (rrs >= 94) return { bg: "rgba(16, 185, 129, 0.18)", fg: "#6ee7b7" };
+  if (rrs >= 88) return { bg: "rgba(56, 189, 248, 0.16)", fg: "#7dd3fc" };
+  if (rrs >= 75) return { bg: "rgba(245, 158, 11, 0.16)", fg: "#fcd34d" };
+  return { bg: "rgba(239, 68, 68, 0.16)", fg: "#fca5a5" };
 }
 
 function ThresholdCalibrationChart({ rows }) {
@@ -24,13 +23,13 @@ function ThresholdCalibrationChart({ rows }) {
   const strategies = ["default_threshold", "threshold_tuned", "retrained_with_target"];
   const colors = {
     default_threshold: "#94a3b8",
-    threshold_tuned: "#22d3ee",
+    threshold_tuned: "#38bdf8",
     retrained_with_target: "#10b981",
   };
   const labels = {
-    default_threshold: "Zero-Shot Source Default",
+    default_threshold: "Default Source Threshold",
     threshold_tuned: "Target Threshold Tuned",
-    retrained_with_target: "Retrained + Target Labels",
+    retrained_with_target: "Retrained with Target Labels",
   };
 
   const xValues = [100, 500, 1000];
@@ -38,23 +37,23 @@ function ThresholdCalibrationChart({ rows }) {
   const yScale = (v) => 170 - ((Math.max(0.5, Math.min(1.0, v)) - 0.5) / 0.5) * 140;
 
   return (
-    <div className="glass-panel" style={{ padding: "1.25rem", marginTop: "1.25rem" }}>
+    <div className="panel" style={{ padding: "1.2rem", marginTop: "1.2rem" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap", marginBottom: "1rem" }}>
         <div>
-          <h3 style={{ fontSize: "1.12rem" }}>Few-Shot Calibration vs. Target Retraining</h3>
+          <h3 style={{ fontSize: "1.08rem" }}>Few-Shot Calibration &amp; Small-Sample Retraining</h3>
           <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-            Shows threshold shift vs. feature shift as labeled target emails increase (100 → 500 → 1,000)
+            F1 recovery across 100, 500, and 1,000 labeled target emails from threshold_calibration.csv
           </div>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "0.5rem" }}>
           <select
             value={transfer}
             onChange={(e) => setTransfer(e.target.value)}
             style={{
-              padding: "0.42rem 0.7rem",
-              borderRadius: 8,
-              background: "rgba(5, 8, 17, 0.9)",
-              border: "1px solid var(--border-subtle)",
+              padding: "0.4rem 0.65rem",
+              borderRadius: 6,
+              background: "var(--bg-base)",
+              border: "1px solid var(--border)",
               color: "var(--text-primary)",
               fontSize: "0.8rem",
             }}
@@ -67,10 +66,10 @@ function ThresholdCalibrationChart({ rows }) {
             value={model}
             onChange={(e) => setModel(e.target.value)}
             style={{
-              padding: "0.42rem 0.7rem",
-              borderRadius: 8,
-              background: "rgba(5, 8, 17, 0.9)",
-              border: "1px solid var(--border-subtle)",
+              padding: "0.4rem 0.65rem",
+              borderRadius: 6,
+              background: "var(--bg-base)",
+              border: "1px solid var(--border)",
               color: "var(--text-primary)",
               fontSize: "0.8rem",
             }}
@@ -82,14 +81,14 @@ function ThresholdCalibrationChart({ rows }) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.2rem", alignItems: "center" }}>
-        <svg viewBox="0 0 490 205" style={{ width: "100%", height: "auto", maxHeight: 230 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1.1rem", alignItems: "center" }}>
+        <svg viewBox="0 0 490 205" style={{ width: "100%", height: "auto", maxHeight: 225 }}>
           {[0.5, 0.65, 0.8, 0.95, 1.0].map((tick) => {
             const y = yScale(tick);
             return (
               <g key={tick}>
-                <line x1="55" y1={y} x2="455" y2={y} stroke="rgba(148,163,184,0.12)" strokeDasharray="3 4" />
-                <text x="46" y={y + 4} textAnchor="end" fill="#64748b" fontSize="10" fontFamily="JetBrains Mono, monospace">
+                <line x1="55" y1={y} x2="455" y2={y} stroke="rgba(148,163,184,0.14)" strokeDasharray="3 4" />
+                <text x="46" y={y + 4} textAnchor="end" fill="#64748b" fontSize="10" fontFamily="IBM Plex Mono, monospace">
                   {tick.toFixed(2)}
                 </text>
               </g>
@@ -104,7 +103,7 @@ function ThresholdCalibrationChart({ rows }) {
               textAnchor="middle"
               fill="#94a3b8"
               fontSize="10.5"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily="IBM Plex Mono, monospace"
             >
               {xv} labels
             </text>
@@ -121,26 +120,17 @@ function ThresholdCalibrationChart({ rows }) {
             const pathD = pts.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
             return (
               <g key={strat}>
-                <motion.path
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ duration: 0.6 }}
-                  d={pathD}
-                  fill="none"
-                  stroke={colors[strat]}
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                />
+                <path d={pathD} fill="none" stroke={colors[strat]} strokeWidth="2.4" strokeLinecap="round" />
                 {pts.map((p, idx) => (
                   <g key={idx}>
-                    <circle cx={p.x} cy={p.y} r="4.5" fill={colors[strat]} />
+                    <circle cx={p.x} cy={p.y} r="4.2" fill={colors[strat]} />
                     <text
                       x={p.x}
                       y={p.y - 9}
                       textAnchor="middle"
                       fill={colors[strat]}
                       fontSize="9.5"
-                      fontFamily="JetBrains Mono, monospace"
+                      fontFamily="IBM Plex Mono, monospace"
                     >
                       {p.val.toFixed(3)}
                     </text>
@@ -151,7 +141,7 @@ function ThresholdCalibrationChart({ rows }) {
           })}
         </svg>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
           {strategies.map((strat) => {
             const r100 = filtered.find((r) => Number(r.n_target_labels) === 100 && r.strategy === strat);
             const r1000 = filtered.find((r) => Number(r.n_target_labels) === 1000 && r.strategy === strat);
@@ -159,16 +149,16 @@ function ThresholdCalibrationChart({ rows }) {
               <div
                 key={strat}
                 style={{
-                  padding: "0.68rem 0.85rem",
-                  borderRadius: 10,
-                  background: "rgba(15, 23, 42, 0.7)",
+                  padding: "0.65rem 0.8rem",
+                  borderRadius: 8,
+                  background: "var(--bg-subtle)",
                   borderLeft: `3px solid ${colors[strat]}`,
                 }}
               >
                 <div style={{ fontSize: "0.82rem", fontWeight: 700, color: colors[strat] }}>{labels[strat]}</div>
-                <div className="mono" style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginTop: 2 }}>
-                  100 labels: {r100 ? Number(r100.f1).toFixed(4) : "—"} &nbsp;|&nbsp; 1,000 labels:{" "}
-                  {r1000 ? Number(r1000.f1).toFixed(4) : "—"}
+                <div className="mono" style={{ fontSize: "0.77rem", color: "var(--text-secondary)", marginTop: 2 }}>
+                  100 labels: {r100 ? Number(r100.f1).toFixed(4) : "N/A"} | 1,000 labels:{" "}
+                  {r1000 ? Number(r1000.f1).toFixed(4) : "N/A"}
                 </div>
               </div>
             );
@@ -190,6 +180,7 @@ export default function ShiftObservatoryPage({ overview }) {
   const embWithin = overview?.stretch_embeddings_within || [];
   const embCross = overview?.stretch_embeddings_cross || [];
   const shiftRows = overview?.covariate_shift || [];
+  const vocabRows = overview?.vocab_coverage || [];
   const calRows = overview?.threshold_calibration || [];
 
   const filteredCross = useMemo(() => {
@@ -198,46 +189,41 @@ export default function ShiftObservatoryPage({ overview }) {
     return base.filter((r) => r.transfer === transferFilter);
   }, [crossRows, nxnRows, viewMode, transferFilter]);
 
-  const activeInspection = selectedRow || crossRows.find((r) => r.transfer === "B->A" && r.model === "XGBoost" && r.feature_config === "Text") || crossRows[0];
+  const activeInspection =
+    selectedRow ||
+    crossRows.find((r) => r.transfer === "B->A" && r.model === "XGBoost" && r.feature_config === "Text") ||
+    crossRows[0];
 
   return (
     <div className="container-xl" style={{ paddingTop: "2rem", paddingBottom: "4rem" }}>
-      {/* Visual Hero Banner with custom artwork */}
+      {/* Covariate Shift & Coverage Summary */}
       <div
-        className="glass-panel"
+        className="panel"
         style={{
+          padding: "1.3rem",
+          marginBottom: "1.25rem",
           display: "grid",
           gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          overflow: "hidden",
-          marginBottom: "1.4rem",
+          gap: "1.25rem",
         }}
       >
-        <div style={{ padding: "1.5rem" }}>
-          <div className="badge badge-amber" style={{ marginBottom: "0.5rem" }}>
-            <Activity size={12} /> Dataset-Shift Observatory
-          </div>
-          <h1 style={{ fontSize: "1.75rem", marginBottom: "0.55rem" }}>
-            Cross-Corpus Generalization &amp; Covariate Shift
+        <div>
+          <span className="tag tag-amber" style={{ marginBottom: "0.45rem" }}>
+            <Activity size={12} /> Covariate Shift Analysis
+          </span>
+          <h1 style={{ fontSize: "1.65rem", marginBottom: "0.45rem" }}>
+            Cross-Corpus Transfers &amp; Domain Shift Diagnostics
           </h1>
-          <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", marginBottom: "1rem" }}>
-            Domain classifiers separate A, B, and C with{" "}
-            <strong style={{ color: "var(--text-primary)" }}>0.9205–1.0000 AUC</strong>. Explore every
-            source-to-target transfer, inspect collapse warnings, and contrast sparse TF-IDF against dense
-            Word2Vec &amp; FastText embeddings.
+          <p style={{ fontSize: "0.88rem", color: "var(--text-secondary)", marginBottom: "0.9rem" }}>
+            Domain classifiers separate source and target emails with 0.9205 to 1.0000 AUC. Jaccard overlap
+            appears near zero with synthetic Corpus C (0.22% to 0.42%), yet directional token coverage into
+            A and B exceeds 99.9%.
           </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.6rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.55rem" }}>
             {shiftRows.map((s) => (
-              <div
-                key={s.transfer}
-                style={{
-                  padding: "0.55rem 0.75rem",
-                  borderRadius: 10,
-                  background: "rgba(15, 23, 42, 0.72)",
-                  border: "1px solid var(--border-subtle)",
-                }}
-              >
-                <div className="mono" style={{ fontSize: "0.74rem", color: "#fcd34d", fontWeight: 700 }}>
-                  {s.transfer} Shift AUC: {Number(s.domain_auc).toFixed(4)}
+              <div key={s.transfer} style={{ padding: "0.55rem 0.72rem", borderRadius: 8, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+                <div className="mono" style={{ fontSize: "0.75rem", color: "#fcd34d", fontWeight: 700 }}>
+                  {s.transfer} Domain AUC: {Number(s.domain_auc).toFixed(4)}
                 </div>
                 <div className="mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
                   Mean RRS: {Number(s.rrs_pct).toFixed(2)}%
@@ -247,30 +233,41 @@ export default function ShiftObservatoryPage({ overview }) {
           </div>
         </div>
 
-        <div style={{ position: "relative", minHeight: 230 }}>
-          <img
-            src="/static/dist/images/shift-domains.jpg"
-            alt="Cross-corpus domain boundary shift illustration"
-            style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background: "linear-gradient(90deg, rgba(13, 20, 38, 0.85) 0%, transparent 45%)",
-            }}
-          />
+        <div style={{ overflowX: "auto" }}>
+          <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: "0.5rem" }}>
+            SYMMETRIC JACCARD VS. DIRECTIONAL TOKEN COVERAGE
+          </div>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Pair</th>
+                <th>Jaccard %</th>
+                <th>Target Token Coverage %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vocabRows.slice(0, 6).map((v, idx) => (
+                <tr key={idx}>
+                  <td className="mono">{v.pair}</td>
+                  <td className="mono">{(Number(v.jaccard_overlap) * 100).toFixed(2)}%</td>
+                  <td className="mono" style={{ color: "var(--emerald)", fontWeight: 600 }}>
+                    {(Number(v.target_token_coverage) * 100).toFixed(2)}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      {/* Mode Switcher */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+      {/* View Switcher */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap", marginBottom: "0.95rem" }}>
         <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
           {[
-            ["primary", "Primary Cross-Corpus (80 runs)"],
-            ["ranking", "Retention Leaderboard (Non-Degenerate vs Traps)"],
-            ["nxn", "Extended 5×6 N×N Matrix (200 runs)"],
-            ["embeddings", "Stretch: Word2Vec & FastText"],
+            ["primary", `Primary Cross-Corpus (${crossRows.length})`],
+            ["ranking", "Retention Leaderboard"],
+            ["nxn", `Extended 5x6 Matrix (${nxnRows.length})`],
+            ["embeddings", "Word2Vec & FastText"],
           ].map(([id, label]) => (
             <button
               key={id}
@@ -278,8 +275,8 @@ export default function ShiftObservatoryPage({ overview }) {
                 setViewMode(id);
                 setTransferFilter("ALL");
               }}
-              className={viewMode === id ? "btn-primary" : "btn-ghost"}
-              style={{ padding: "0.48rem 0.9rem", fontSize: "0.82rem" }}
+              className={viewMode === id ? "btn-primary" : "btn-secondary"}
+              style={{ padding: "0.45rem 0.85rem", fontSize: "0.8rem" }}
             >
               {label}
             </button>
@@ -291,12 +288,12 @@ export default function ShiftObservatoryPage({ overview }) {
             value={transferFilter}
             onChange={(e) => setTransferFilter(e.target.value)}
             style={{
-              padding: "0.48rem 0.8rem",
-              borderRadius: 9,
-              background: "rgba(5, 8, 17, 0.9)",
-              border: "1px solid var(--border-subtle)",
+              padding: "0.44rem 0.75rem",
+              borderRadius: 8,
+              background: "var(--bg-base)",
+              border: "1px solid var(--border)",
               color: "var(--text-primary)",
-              fontSize: "0.82rem",
+              fontSize: "0.8rem",
             }}
           >
             <option value="ALL">All Transfers</option>
@@ -307,20 +304,19 @@ export default function ShiftObservatoryPage({ overview }) {
         )}
       </div>
 
-      {/* Main Data Views */}
       {viewMode === "ranking" ? (
-        <div className="glass-panel" style={{ overflowX: "auto" }}>
+        <div className="panel" style={{ overflowX: "auto" }}>
           <table className="data-table">
             <thead>
               <tr>
                 <th>Source</th>
-                <th>Feature Set</th>
+                <th>Features</th>
                 <th>Model</th>
                 <th>Within F1</th>
                 <th>Mean Cross F1</th>
                 <th>Mean RRS %</th>
                 <th>Mean MCC</th>
-                <th>Status</th>
+                <th>Validation Status</th>
               </tr>
             </thead>
             <tbody>
@@ -331,15 +327,15 @@ export default function ShiftObservatoryPage({ overview }) {
                   <td style={{ fontWeight: 700 }}>{r.model}</td>
                   <td className="mono">{Number(r.mean_within_f1).toFixed(4)}</td>
                   <td className="mono">{Number(r.mean_cross_f1).toFixed(4)}</td>
-                  <td className="mono" style={{ color: r.valid_non_degenerate ? "#6ee7b7" : "#fda4af", fontWeight: 700 }}>
+                  <td className="mono" style={{ color: r.valid_non_degenerate ? "#6ee7b7" : "#fca5a5", fontWeight: 700 }}>
                     {Number(r.mean_rrs).toFixed(2)}%
                   </td>
                   <td className="mono">{Number(r.mean_mcc).toFixed(4)}</td>
                   <td>
                     {r.valid_non_degenerate ? (
-                      <span className="badge badge-emerald"><Award size={12} /> Valid</span>
+                      <span className="tag tag-emerald"><Award size={12} /> Valid</span>
                     ) : (
-                      <span className="badge badge-crimson"><AlertTriangle size={12} /> Degenerate / Weak</span>
+                      <span className="tag tag-crimson"><AlertTriangle size={12} /> Degenerate / Weak</span>
                     )}
                   </td>
                 </tr>
@@ -348,10 +344,10 @@ export default function ShiftObservatoryPage({ overview }) {
           </table>
         </div>
       ) : viewMode === "embeddings" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "1.15rem" }}>
-          <div className="glass-panel" style={{ padding: "1.1rem", overflowX: "auto" }}>
-            <h3 style={{ fontSize: "1.05rem", marginBottom: "0.75rem" }}>
-              Within-Corpus 10×3 CV: Dense Word2Vec &amp; FastText (128-d)
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: "1.1rem" }}>
+          <div className="panel" style={{ padding: "1.1rem", overflowX: "auto" }}>
+            <h3 style={{ fontSize: "1.02rem", marginBottom: "0.7rem" }}>
+              Within-Corpus 10x3 CV: Word2Vec (SPPMI) &amp; FastText Subword
             </h3>
             <table className="data-table">
               <thead>
@@ -377,9 +373,9 @@ export default function ShiftObservatoryPage({ overview }) {
             </table>
           </div>
 
-          <div className="glass-panel" style={{ padding: "1.1rem", overflowX: "auto" }}>
-            <h3 style={{ fontSize: "1.05rem", marginBottom: "0.75rem" }}>
-              Cross-Corpus Dense Transfer (A&rarr;B Beats Sparse TF-IDF!)
+          <div className="panel" style={{ padding: "1.1rem", overflowX: "auto" }}>
+            <h3 style={{ fontSize: "1.02rem", marginBottom: "0.7rem" }}>
+              Cross-Corpus Dense Embedding Transfers
             </h3>
             <table className="data-table">
               <thead>
@@ -396,9 +392,7 @@ export default function ShiftObservatoryPage({ overview }) {
                   <tr key={i}>
                     <td className="mono">{r.transfer}</td>
                     <td style={{ fontWeight: 600 }}>{r.model}</td>
-                    <td className="mono" style={{ color: r.transfer === "A->B" && r.model === "FastText_Subword_LR" ? "#6ee7b7" : undefined }}>
-                      {Number(r.cross_f1).toFixed(4)}
-                    </td>
+                    <td className="mono">{Number(r.cross_f1).toFixed(4)}</td>
                     <td className="mono">{Number(r.rrs_pct).toFixed(2)}%</td>
                     <td className="mono">{Number(r.mcc).toFixed(4)}</td>
                   </tr>
@@ -408,8 +402,8 @@ export default function ShiftObservatoryPage({ overview }) {
           </div>
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.8fr) minmax(290px, 1fr)", gap: "1.15rem", alignItems: "start" }}>
-          <div className="glass-panel" style={{ overflowX: "auto", maxHeight: 460 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.75fr) minmax(290px, 1fr)", gap: "1.1rem", alignItems: "start" }}>
+          <div className="panel" style={{ overflowX: "auto", maxHeight: 450 }}>
             <table className="data-table">
               <thead>
                 <tr>
@@ -423,21 +417,24 @@ export default function ShiftObservatoryPage({ overview }) {
                 </tr>
               </thead>
               <tbody>
-                {filteredCross.slice(0, 80).map((r, i) => {
-                  const tone = rrsColor(r.rrs_pct, r.near_all_spam || r.near_all_ham);
-                  const isSel = activeInspection?.transfer === r.transfer && activeInspection?.feature_config === r.feature_config && activeInspection?.model === r.model;
+                {filteredCross.slice(0, 100).map((r, i) => {
+                  const tone = rrsStyle(r.rrs_pct, r.near_all_spam || r.near_all_ham);
+                  const isSel =
+                    activeInspection?.transfer === r.transfer &&
+                    activeInspection?.feature_config === r.feature_config &&
+                    activeInspection?.model === r.model;
                   return (
                     <tr
                       key={i}
                       onClick={() => setSelectedRow(r)}
-                      style={{ cursor: "pointer", background: isSel ? "rgba(34, 211, 238, 0.12)" : undefined }}
+                      style={{ cursor: "pointer", background: isSel ? "rgba(56, 189, 248, 0.12)" : undefined }}
                     >
                       <td className="mono" style={{ fontWeight: 600 }}>{r.transfer}</td>
                       <td style={{ fontSize: "0.78rem" }}>{r.feature_config}</td>
                       <td style={{ fontWeight: 600 }}>{r.model}</td>
                       <td className="mono">{Number(r.cross_f1).toFixed(4)}</td>
                       <td>
-                        <span className="mono" style={{ padding: "0.18rem 0.5rem", borderRadius: 6, background: tone.bg, color: tone.fg, fontSize: "0.78rem", fontWeight: 700 }}>
+                        <span className="mono" style={{ padding: "0.16rem 0.45rem", borderRadius: 5, background: tone.bg, color: tone.fg, fontSize: "0.76rem", fontWeight: 700 }}>
                           {r.rrs_pct != null ? `${Number(r.rrs_pct).toFixed(1)}%` : "N/A"}
                         </span>
                       </td>
@@ -450,64 +447,62 @@ export default function ShiftObservatoryPage({ overview }) {
             </table>
           </div>
 
-          {/* Inline Confusion Matrix + Bootstrap CI Inspector */}
           {activeInspection && (
-            <div className="glass-panel-glow" style={{ padding: "1.2rem" }}>
-              <div style={{ fontSize: "0.74rem", color: "#22d3ee", fontWeight: 700, marginBottom: 4 }}>
-                <Layers size={13} style={{ verticalAlign: "-2px" }} /> CLICKED TRANSFER DIAGNOSTIC
+            <div className="panel-elevated" style={{ padding: "1.15rem" }}>
+              <div style={{ fontSize: "0.72rem", color: "var(--sky)", fontWeight: 700, marginBottom: 4 }}>
+                <Layers size={12} style={{ verticalAlign: "-2px" }} /> SELECTED RUN CONFUSION MATRIX
               </div>
-              <h3 style={{ fontSize: "1.08rem", marginBottom: "0.25rem" }}>
-                {activeInspection.transfer} · {activeInspection.model}
+              <h3 style={{ fontSize: "1.05rem", marginBottom: "0.25rem" }}>
+                {activeInspection.transfer} | {activeInspection.model}
               </h3>
-              <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.9rem" }}>
-                Features: {activeInspection.feature_config}
+              <div style={{ fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.85rem" }}>
+                Feature Config: {activeInspection.feature_config}
               </div>
 
               {(activeInspection.near_all_spam || activeInspection.near_all_ham) && (
-                <div className="badge badge-crimson" style={{ marginBottom: "0.85rem" }}>
-                  <AlertTriangle size={13} /> Trivial {activeInspection.near_all_spam ? "All-Spam" : "All-Ham"} Collapse Flagged
+                <div className="tag tag-crimson" style={{ marginBottom: "0.8rem" }}>
+                  <AlertTriangle size={12} /> Trivial {activeInspection.near_all_spam ? "All-Spam" : "All-Ham"} Collapse Flagged
                 </div>
               )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.55rem", marginBottom: "0.95rem" }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", marginBottom: "0.85rem" }}>
                 {[
                   ["TN (True Ham)", activeInspection.tn, "#10b981"],
-                  ["FP (False Alarm)", activeInspection.fp, "#f59e0b"],
-                  ["FN (Missed Spam)", activeInspection.fn, "#f43f5e"],
-                  ["TP (Caught Spam)", activeInspection.tp, "#22d3ee"],
+                  ["FP (False Positive)", activeInspection.fp, "#f59e0b"],
+                  ["FN (Missed Spam)", activeInspection.fn, "#ef4444"],
+                  ["TP (Caught Spam)", activeInspection.tp, "#38bdf8"],
                 ].map(([label, val, col]) => (
                   <div
                     key={label}
                     style={{
-                      padding: "0.65rem",
-                      borderRadius: 10,
-                      background: "rgba(15, 23, 42, 0.78)",
-                      border: `1px solid ${col}33`,
+                      padding: "0.6rem",
+                      borderRadius: 8,
+                      background: "var(--bg-subtle)",
+                      border: `1px solid ${col}44`,
                       textAlign: "center",
                     }}
                   >
                     <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>{label}</div>
-                    <div className="mono" style={{ fontSize: "1.12rem", fontWeight: 700, color: col }}>
+                    <div className="mono" style={{ fontSize: "1.08rem", fontWeight: 700, color: col }}>
                       {val}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="mono" style={{ fontSize: "0.76rem", color: "var(--text-secondary)", display: "grid", gap: "0.35rem" }}>
+              <div className="mono" style={{ fontSize: "0.75rem", color: "var(--text-secondary)", display: "grid", gap: "0.3rem" }}>
                 <div>
-                  Cross F1: <strong style={{ color: "#fff" }}>{Number(activeInspection.cross_f1).toFixed(4)}</strong> (95% CI{" "}
-                  {Number(activeInspection.ci_95_low).toFixed(3)}–{Number(activeInspection.ci_95_high).toFixed(3)})
+                  Cross F1: <strong style={{ color: "var(--text-primary)" }}>{Number(activeInspection.cross_f1).toFixed(4)}</strong> (95% CI{" "}
+                  {Number(activeInspection.ci_95_low).toFixed(3)} to {Number(activeInspection.ci_95_high).toFixed(3)})
                 </div>
-                <div>Recall: {Number(activeInspection.recall).toFixed(4)} · Precision: {Number(activeInspection.precision).toFixed(4)}</div>
-                <div>MCC: {Number(activeInspection.mcc).toFixed(4)} · All-Spam Baseline F1: {Number(activeInspection.all_spam_f1_baseline).toFixed(4)}</div>
+                <div>Recall: {Number(activeInspection.recall).toFixed(4)} | Precision: {Number(activeInspection.precision).toFixed(4)}</div>
+                <div>MCC: {Number(activeInspection.mcc).toFixed(4)} | All-Spam F1: {Number(activeInspection.all_spam_f1_baseline).toFixed(4)}</div>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Calibration Curve */}
       {calRows.length > 0 && <ThresholdCalibrationChart rows={calRows} />}
     </div>
   );
