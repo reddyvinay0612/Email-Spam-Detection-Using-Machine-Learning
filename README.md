@@ -27,11 +27,16 @@ spam-shift-project/
 │   ├── stretch_dl.py              # Optional stretch: Word2Vec (SPPMI-SVD), FastText subword & DistilBERT
 │   └── plots.py                   # Publication-quality matplotlib/seaborn figures
 ├── app/
-│   ├── main.py                    # FastAPI app + .eml parser + REST JSON API (/predict, /health)
+│   ├── main.py                    # FastAPI app + SPA router + .eml parser + REST JSON APIs
 │   ├── db.py                      # Minimal-storage SQLite feedback store (SHA-256 hash + tokens)
 │   ├── explain.py                 # Local term-contribution explainability & warning flags
-│   ├── templates/                 # Jinja2 UI: index, check, result, about, base
-│   └── static/style.css           # Clean responsive styling
+│   ├── templates/                 # Fallback Jinja2 templates (index, check, result, about, base)
+│   └── static/
+│       ├── style.css
+│       └── dist/                  # Compiled Vite + React 19 production bundle & custom images
+├── frontend/                      # Source React SPA (Vite, Framer Motion, Lucide Icons, presets)
+│   ├── src/components/            # HeroOverviewPage, ScannerPage, ShiftObservatoryPage, etc.
+│   └── public/images/             # Custom dark-mode 3D illustrations (shift-domains, evasion-defense)
 ├── notebooks/
 │   ├── 01_eda.ipynb
 │   ├── 02_within_corpus.ipynb
@@ -182,12 +187,16 @@ All 9 figures in [`results/figures/`](results/figures/):
 
 ---
 
-## 6. Web Application & Docker Deployment
+## 6. Interactive React Web Application & Docker Deployment
 
-Built with **FastAPI + Jinja2 + SQLite** ([`app/main.py`](app/main.py)):
-- Defaults to the best cross-corpus retention model (`default_best_retention`: `B | Text | XGBoost`, `mean_rrs = 96.36%`). Users can switch among 6 trained artifacts (`default_best_retention`, `B_XGBoost_Text_Metadata_Scaled`, `B_SVM_Text`, `B_LR_Text_Metadata_Scaled`, `B_NB_Text`, `A_SVM_Text_Metadata_Scaled`).
-- Accepts raw pasted email/HTML text or `.eml` RFC-5322 uploads, runs defensive HTML hidden-text/leetspeak normalization, returns **SPAM/HAM** + score + top local contributing terms + warning flags, and supports privacy-preserving `"this was wrong"` feedback logging (stores only SHA-256 hash, sanitized stemmed tokens, metadata counts, and labels—no raw headers/bodies).
-- Endpoints: `GET /`, `GET /check`, `POST /check`, `GET /about`, `GET /health`, `POST /predict`, `POST /feedback`.
+Built with **React 19 + Vite + Framer Motion + FastAPI + SQLite** ([`frontend/src/App.jsx`](frontend/src/App.jsx), [`app/main.py`](app/main.py)):
+- **5-Workspace SPA (`app/static/dist/`)**:
+  1. **Overview (`/`)**: Animated SVG Neural Packet Shield hero, KPI strip, 3-corpus provenance anatomy, and interactive workspace showcase with custom 3D dark-mode illustrations.
+  2. **Live Threat & Shift Scanner (`/check`)**: 1-click attack/shift presets, drag-and-drop `.eml` uploader (`POST /api/predict-eml`), 6-model switcher (defaulting to `default_best_retention`: `B | Text | XGBoost`, `96.36%` mean RRS), **Defense ON vs. OFF side-by-side comparison**, animated SVG Threat Confidence Gauge, diverging local attribution bars, sanitized token inspector, and `"This was wrong"` SQLite feedback logging.
+  3. **Shift Observatory (`/shift`)**: Live cross-corpus transfer explorer (`A->B`, `B->A`, `A->C`, `B->C`, Extended `5×6 N×N`, Non-Degenerate RRS Leaderboard, `Word2Vec` & `FastText` embeddings), clickable `2×2` confusion matrix diagnostic, and interactive SVG few-shot threshold calibration curve (`100 -> 500 -> 1,000` labels).
+  4. **Defense & Drift Studio (`/security`)**: Animated evasion grouped comparison (`hidden_text_salting`, `word_salad`, `obfuscation`, `multilingual_mixing`), PSI/KS covariate drift telemetry, external promotion gate verdict, and live SQLite feedback queue.
+  5. **Research Gallery (`/research`)**: Lightbox-zoomable gallery of all 9 matplotlib/seaborn publication figures (`/figures/*`), Friedman significance table, and study limitations.
+- Endpoints: `GET /`, `/check`, `/shift`, `/security`, `/research`, `/about`, `GET /health`, `GET /api/overview`, `GET /api/feedback`, `POST /predict`, `POST /api/predict-eml`, `POST /feedback`.
 
 ```bash
 # Run locally

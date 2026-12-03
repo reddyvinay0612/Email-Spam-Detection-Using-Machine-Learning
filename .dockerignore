@@ -5,7 +5,7 @@
 data/raw/
 data/processed/
 notebooks/
-results/figures/
+frontend/node_modules/
 results/predictions/
 results/tables/_ckpt_*.csv
 app/*.db

@@ -19,6 +19,8 @@ COPY src/ ./src/
 COPY app/ ./app/
 COPY results/models/ ./results/models/
 COPY results/tables/ ./results/tables/
+COPY results/figures/ ./results/figures/
+COPY results/environment.json ./results/environment.json
 
 EXPOSE 8000
 

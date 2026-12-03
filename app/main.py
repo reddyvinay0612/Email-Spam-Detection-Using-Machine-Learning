@@ -1,15 +1,18 @@
-"""FastAPI spam detection web application with .eml parsing, explainability, and feedback DB."""
+"""FastAPI spam detection web application with React SPA, .eml parsing, explainability, and shift analytics."""
 
 from __future__ import annotations
 
 import email
 import json
+import math
 import sys
+import time
 from email import policy
 from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse
@@ -22,21 +25,114 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from app.db import get_feedback_summary, hash_email_text, init_feedback_db, log_feedback  # noqa: E402
 from app.explain import build_warning_flags, explain_prediction  # noqa: E402
-from src.config import APP_DIR, FEEDBACK_DB_PATH, MODELS_DIR, TABLES_DIR  # noqa: E402
+from src.config import APP_DIR, FEEDBACK_DB_PATH, FIGURES_DIR, MODELS_DIR, RESULTS_DIR, TABLES_DIR  # noqa: E402
 from src.models import decision_to_pseudo_prob, get_decision_scores  # noqa: E402
 from src.preprocess import extract_raw_metadata_row, normalize_email_text  # noqa: E402
 from src.robustness import defensive_sanitize_email  # noqa: E402
 
 app = FastAPI(
-    title="Robust Spam Email Detection",
-    description="Cross-corpus evaluated spam classifier with defensive HTML normalization and feedback logging.",
-    version="1.0.0",
+    title="Robust Spam Shift Observatory & Web App",
+    description="Cross-corpus evaluated spam classifier with defensive HTML normalization, shift analytics, and feedback logging.",
+    version="2.0.0",
 )
 
 app.mount("/static", StaticFiles(directory=str(APP_DIR / "static")), name="static")
+if FIGURES_DIR.exists():
+    app.mount("/figures", StaticFiles(directory=str(FIGURES_DIR)), name="figures")
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 
 _MODEL_CACHE: dict[str, tuple[Any, dict[str, Any]]] = {}
+_SPA_INDEX: Path = APP_DIR / "static" / "dist" / "index.html"
+
+_FIGURE_CATALOG: list[dict[str, str]] = [
+    {
+        "file": "within_corpus_f1_grouped.png",
+        "title": "Within-Corpus 10x3 CV Performance",
+        "category": "Within-Corpus",
+        "caption": "Grouped F1 across Text, Metadata, and Scaled Text+Metadata on Datasets A and B (30 folds).",
+    },
+    {
+        "file": "cross_corpus_rrs_heatmap.png",
+        "title": "Cross-Corpus RRS Transfer Heatmap",
+        "category": "Dataset Shift",
+        "caption": "Relative Retention Score across A->B, B->A, A->C, and B->C highlighting directional asymmetry.",
+    },
+    {
+        "file": "extended_nxn_heatmap.png",
+        "title": "Extended 5x6 Corpus Matrix",
+        "category": "Dataset Shift",
+        "caption": "Cross-corpus F1 across A, B, Ling, SpamAssassin, and CEAS08 sources.",
+    },
+    {
+        "file": "key_confusion_matrices.png",
+        "title": "Key Confusion Matrices",
+        "category": "Diagnostics",
+        "caption": "True confusion counts contrasting strong cross-corpus models against degenerate collapses.",
+    },
+    {
+        "file": "top10_tfidf_terms.png",
+        "title": "Top-10 TF-IDF Terms per Corpus",
+        "category": "Characterization",
+        "caption": "Highest TF-IDF terms per dataset revealing Dataset A placeholder artifacts (escapenumb).",
+    },
+    {
+        "file": "metadata_frequency_heatmap.png",
+        "title": "Raw Metadata Frequency Profiles",
+        "category": "Characterization",
+        "caption": "URL, email, digit, and punctuation disparities explaining metadata collapse.",
+    },
+    {
+        "file": "threshold_calibration_curves.png",
+        "title": "Few-Shot Threshold Calibration & Retraining",
+        "category": "Adaptation",
+        "caption": "F1 recovery using 100/500/1000 target labels (rescuing NB B->C from 0.680 to 0.944).",
+    },
+    {
+        "file": "evasion_robustness_comparison.png",
+        "title": "Adversarial Evasion & Defense Suite",
+        "category": "Security",
+        "caption": "F1 drops under obfuscation, word salad, and hidden-text salting with vs. without HTML sanitization.",
+    },
+    {
+        "file": "domain_auc_vs_rrs.png",
+        "title": "Domain Classifier AUC vs. Retention",
+        "category": "Characterization",
+        "caption": "Quantitative covariate shift AUC plotted against cross-corpus RRS across transfer pairs.",
+    },
+]
+
+
+def _sanitize_value(val: Any) -> Any:
+    if isinstance(val, float) and not math.isfinite(val):
+        return None
+    if isinstance(val, (np.floating,)):
+        fval = float(val)
+        return None if not math.isfinite(fval) else fval
+    if isinstance(val, (np.integer,)):
+        return int(val)
+    if isinstance(val, (np.bool_,)):
+        return bool(val)
+    return val
+
+
+def _read_csv_records(filename: str, limit: int | None = None) -> list[dict[str, Any]]:
+    path = TABLES_DIR / filename
+    if not path.exists():
+        return []
+    df = pd.read_csv(path)
+    if limit is not None:
+        df = df.head(limit)
+    records = df.to_dict(orient="records")
+    return [{k: _sanitize_value(v) for k, v in row.items()} for row in records]
+
+
+def _read_json_file(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
 
 
 def _load_available_models(models_dir: Path | None = None) -> dict[str, tuple[Any, dict[str, Any]]]:
@@ -47,7 +143,12 @@ def _load_available_models(models_dir: Path | None = None) -> dict[str, tuple[An
     for model_file in sorted(target_dir.glob("*.joblib")):
         tag = model_file.stem
         meta_file = target_dir / f"{tag}.metadata.json"
-        meta: dict[str, Any] = {"tag": tag, "model_name": tag, "feature_config": "unknown", "is_default": tag == "default_best_retention"}
+        meta: dict[str, Any] = {
+            "tag": tag,
+            "model_name": tag,
+            "feature_config": "unknown",
+            "is_default": tag == "default_best_retention",
+        }
         if meta_file.exists():
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
         try:
@@ -111,6 +212,7 @@ def run_single_inference(
     use_defensive_normalization: bool = True,
 ) -> dict[str, Any]:
     """Run metadata extraction, defensive normalization, classification, and explanation."""
+    t0 = time.perf_counter()
     resolved_tag, pipe, meta_info = _resolve_model(model_tag)
     metadata = extract_raw_metadata_row(raw_text, include_extended=False)
     sanitized = defensive_sanitize_email(raw_text)
@@ -126,6 +228,7 @@ def run_single_inference(
 
     top_terms = explain_prediction(pipe, row_df, top_k=8)
     warnings = build_warning_flags(raw_text, metadata, sanitized)
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     return {
         "email_hash": hash_email_text(raw_text),
@@ -141,7 +244,19 @@ def run_single_inference(
         "warning_flags": warnings,
         "defensive_normalization": use_defensive_normalization,
         "clean_text": clean_text,
+        "sanitized_visible_text": sanitized.clean_visible_text[:800],
+        "hidden_text_detected": sanitized.hidden_text_detected,
+        "hidden_fragments_count": sanitized.hidden_fragments_count,
+        "hidden_chars_removed": sanitized.hidden_chars_removed,
+        "obfuscation_flags": sanitized.obfuscation_flags,
+        "inference_ms": elapsed_ms,
     }
+
+
+def _serve_spa_or_template(request: Request, template_name: str, context: dict[str, Any]) -> HTMLResponse:
+    if _SPA_INDEX.exists():
+        return HTMLResponse(content=_SPA_INDEX.read_text(encoding="utf-8"))
+    return templates.TemplateResponse(request, template_name, context)
 
 
 class PredictRequest(BaseModel):
@@ -185,6 +300,28 @@ def predict_api(payload: PredictRequest) -> dict[str, Any]:
     )
 
 
+@app.post("/api/predict-eml")
+async def predict_eml_api(
+    eml_file: UploadFile = File(...),
+    model_tag: str = Form(default="default_best_retention"),
+    defensive_normalization: bool = Form(default=True),
+) -> dict[str, Any]:
+    raw_bytes = await eml_file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded .eml file is empty.")
+    raw_text = parse_eml_bytes(raw_bytes)
+    if not raw_text.strip():
+        raise HTTPException(status_code=400, detail="Could not extract text content from .eml file.")
+    res = run_single_inference(
+        raw_text=raw_text,
+        model_tag=model_tag,
+        use_defensive_normalization=defensive_normalization,
+    )
+    res["extracted_preview"] = raw_text[:1200]
+    res["filename"] = eml_file.filename or "uploaded.eml"
+    return res
+
+
 @app.post("/feedback")
 def feedback_api(payload: FeedbackRequest) -> dict[str, Any]:
     if payload.predicted_label not in (0, 1) or payload.corrected_label not in (0, 1):
@@ -205,12 +342,57 @@ def feedback_api(payload: FeedbackRequest) -> dict[str, Any]:
     }
 
 
+@app.get("/api/feedback")
+def feedback_summary_api() -> dict[str, Any]:
+    return get_feedback_summary(FEEDBACK_DB_PATH)
+
+
+@app.get("/api/overview")
+def overview_api() -> dict[str, Any]:
+    """Return models, benchmark summaries, shift diagnostics, evasion results, drift, and figures."""
+    registry = get_model_registry()
+    models_list = [meta for _, (_, meta) in registry.items()]
+    models_list.sort(key=lambda m: (not bool(m.get("is_default")), str(m.get("tag", ""))))
+
+    figures = [
+        {**fig, "url": f"/figures/{fig['file']}"}
+        for fig in _FIGURE_CATALOG
+        if (FIGURES_DIR / fig["file"]).exists()
+    ]
+
+    return {
+        "models": models_list,
+        "feedback": get_feedback_summary(FEEDBACK_DB_PATH),
+        "environment": _read_json_file(RESULTS_DIR / "environment.json"),
+        "drift_report": _read_json_file(TABLES_DIR / "drift_report.json"),
+        "retrain_report": _read_json_file(TABLES_DIR / "retrain_promotion_report.json"),
+        "missing_audit": _read_json_file(TABLES_DIR / "missing_values_audit.json"),
+        "dataset_summary": _read_csv_records("dataset_summary_and_duplicates.csv"),
+        "corpus_characterization": _read_csv_records("corpus_characterization.csv"),
+        "vocab_coverage": _read_csv_records("vocabulary_overlap_and_coverage.csv"),
+        "covariate_shift": _read_csv_records("covariate_shift_auc.csv"),
+        "within_summary": _read_csv_records("within_corpus_summary.csv"),
+        "bow_baseline": _read_csv_records("bow_baseline_within.csv"),
+        "duplicate_sensitivity": _read_csv_records("duplicate_sensitivity.csv"),
+        "cross_corpus": _read_csv_records("cross_corpus_results.csv"),
+        "retention_ranking": _read_csv_records("model_retention_ranking.csv"),
+        "extended_nxn": _read_csv_records("extended_nxn_transfers.csv"),
+        "threshold_calibration": _read_csv_records("threshold_calibration.csv"),
+        "robustness_evasion": _read_csv_records("robustness_evasion.csv"),
+        "stats_friedman": _read_csv_records("stats_friedman.csv"),
+        "stretch_embeddings_within": _read_csv_records("stretch_embeddings_within.csv"),
+        "stretch_embeddings_cross": _read_csv_records("stretch_embeddings_cross.csv"),
+        "stretch_embeddings_retention": _read_csv_records("stretch_embeddings_retention.csv"),
+        "figures": figures,
+    }
+
+
 @app.get("/", response_class=HTMLResponse)
 def home_page(request: Request) -> HTMLResponse:
     registry = get_model_registry()
     default_meta = registry.get("default_best_retention", (None, {}))[1]
     fb_summary = get_feedback_summary(FEEDBACK_DB_PATH)
-    return templates.TemplateResponse(
+    return _serve_spa_or_template(
         request,
         "index.html",
         {"default_meta": default_meta, "model_count": len(registry), "feedback_count": fb_summary["total_feedback"]},
@@ -221,7 +403,7 @@ def home_page(request: Request) -> HTMLResponse:
 def check_page(request: Request) -> HTMLResponse:
     registry = get_model_registry()
     models_list = [meta for _, (_, meta) in registry.items()]
-    return templates.TemplateResponse(request, "check.html", {"models": models_list})
+    return _serve_spa_or_template(request, "check.html", {"models": models_list})
 
 
 @app.post("/check", response_class=HTMLResponse)
@@ -300,15 +482,9 @@ def about_page(request: Request) -> HTMLResponse:
     registry = get_model_registry()
     models_list = [meta for _, (_, meta) in registry.items()]
     fb_summary = get_feedback_summary(FEEDBACK_DB_PATH)
-    retention_rows: list[dict[str, Any]] = []
-    rank_path = TABLES_DIR / "model_retention_ranking.csv"
-    if rank_path.exists():
-        retention_rows = pd.read_csv(rank_path).head(10).to_dict(orient="records")
-    drift_summary: dict[str, Any] = {}
-    drift_path = TABLES_DIR / "drift_report.json"
-    if drift_path.exists():
-        drift_summary = json.loads(drift_path.read_text(encoding="utf-8"))
-    return templates.TemplateResponse(
+    retention_rows = _read_csv_records("model_retention_ranking.csv", limit=10)
+    drift_summary = _read_json_file(TABLES_DIR / "drift_report.json")
+    return _serve_spa_or_template(
         request,
         "about.html",
         {
@@ -318,3 +494,10 @@ def about_page(request: Request) -> HTMLResponse:
             "feedback": fb_summary,
         },
     )
+
+
+@app.get("/shift", response_class=HTMLResponse)
+@app.get("/security", response_class=HTMLResponse)
+@app.get("/research", response_class=HTMLResponse)
+def spa_subroutes(request: Request) -> HTMLResponse:
+    return home_page(request)

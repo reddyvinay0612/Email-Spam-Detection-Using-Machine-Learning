@@ -70,7 +70,13 @@ def test_fastapi_endpoints_eml_and_feedback_logging(tmp_path: Path, monkeypatch)
         )
     )
     assert pred_res["label"] in ("SPAM", "HAM")
+    assert pred_res["hidden_text_detected"] is True
+    assert pred_res["hidden_chars_removed"] > 0
     assert any("Hidden-text salting" in f for f in pred_res["warning_flags"])
+
+    ov_res = app_main.overview_api()
+    assert "models" in ov_res and len(ov_res["models"]) >= 1
+    assert "feedback" in ov_res
 
     fb_res = app_main.feedback_api(
         app_main.FeedbackRequest(
