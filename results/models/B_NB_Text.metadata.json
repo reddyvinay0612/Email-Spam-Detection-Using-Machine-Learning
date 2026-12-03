@@ -1,0 +1,13 @@
+{
+  "version": "v1.0.0",
+  "tag": "B_NB_Text",
+  "is_default": false,
+  "source_corpus": "B",
+  "feature_config": "Text",
+  "model_name": "NB",
+  "trained_at_utc": "2026-12-03T05:51:10.370386+00:00",
+  "data_hash": "a62064e50f7080fa",
+  "n_train": 27000,
+  "mean_cross_rrs_pct": 79.6872,
+  "mean_cross_f1": 0.7672
+}

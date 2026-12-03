@@ -1,0 +1,13 @@
+{
+  "version": "v1.0.0",
+  "tag": "B_LR_Text_Metadata_Scaled",
+  "is_default": false,
+  "source_corpus": "B",
+  "feature_config": "Text+Metadata_Scaled",
+  "model_name": "LR",
+  "trained_at_utc": "2026-12-03T05:50:37.321124+00:00",
+  "data_hash": "a62064e50f7080fa",
+  "n_train": 27000,
+  "mean_cross_rrs_pct": 92.3513,
+  "mean_cross_f1": 0.8895
+}

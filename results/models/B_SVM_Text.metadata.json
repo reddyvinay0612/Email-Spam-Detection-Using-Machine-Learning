@@ -1,0 +1,13 @@
+{
+  "version": "v1.0.0",
+  "tag": "B_SVM_Text",
+  "is_default": false,
+  "source_corpus": "B",
+  "feature_config": "Text",
+  "model_name": "SVM",
+  "trained_at_utc": "2026-12-03T05:50:24.543277+00:00",
+  "data_hash": "a62064e50f7080fa",
+  "n_train": 27000,
+  "mean_cross_rrs_pct": 92.0105,
+  "mean_cross_f1": 0.9075
+}

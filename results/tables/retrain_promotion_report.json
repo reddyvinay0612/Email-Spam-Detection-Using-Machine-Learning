@@ -1,0 +1,14 @@
+{
+  "evaluated_at_utc": "2026-12-03T06:07:39.454219+00:00",
+  "model_name": "XGBoost",
+  "feature_config": "Text",
+  "n_base_train": 27000,
+  "n_feedback_merged": 0,
+  "n_external_eval": 9956,
+  "current_external_f1": 0.989443378119002,
+  "candidate_external_f1": 0.846629213483146,
+  "candidate_external_mcc": 0.6710117096035846,
+  "candidate_external_fpr": 0.20548231847666876,
+  "promoted": false,
+  "data_hash": "bb1853045e18e8dc"
+}

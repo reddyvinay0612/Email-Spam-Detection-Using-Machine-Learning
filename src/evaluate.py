@@ -562,21 +562,34 @@ def export_best_deployment_model(
     sources: dict[str, pd.DataFrame],
     cross_df: pd.DataFrame,
 ) -> dict[str, Any]:
-    """Select and persist the top model/feature-set ranked by mean cross-corpus RRS.
+    """Select and persist the top non-degenerate model/feature-set ranked by mean cross-corpus RRS.
 
-    Also exports fallback artifacts for selectable models in the web app.
+    Excludes degenerate configurations whose high RRS is an artifact of low within-corpus F1
+    (e.g., <0.90) or all-spam collapse. Also exports selectable models for the web app.
     """
     ranked = (
         cross_df.groupby(["source", "feature_config", "model"], as_index=False)
-        .agg(mean_rrs=("rrs_pct", "mean"), mean_cross_f1=("cross_f1", "mean"), mean_mcc=("mcc", "mean"))
-        .sort_values(["mean_rrs", "mean_cross_f1"], ascending=False)
+        .agg(
+            mean_within_f1=("within_f1", "mean"),
+            mean_rrs=("rrs_pct", "mean"),
+            mean_cross_f1=("cross_f1", "mean"),
+            mean_mcc=("mcc", "mean"),
+            all_spam_runs=("near_all_spam", "sum"),
+        )
     )
-    best = ranked.iloc[0]
+    ranked["valid_non_degenerate"] = (
+        (ranked["mean_within_f1"] >= 0.95)
+        & (ranked["all_spam_runs"] == 0)
+        & (ranked["mean_mcc"] >= 0.70)
+    )
+    ranked = ranked.sort_values(["valid_non_degenerate", "mean_rrs", "mean_cross_f1"], ascending=[False, False, False])
     ranked.to_csv(TABLES_DIR / "model_retention_ranking.csv", index=False)
 
-    # Export top deployment candidate + key selectable models trained on best source (or A/B)
+    valid = ranked[ranked["valid_non_degenerate"]]
+    best = valid.iloc[0] if not valid.empty else ranked.iloc[0]
+
+    # Export top deployment candidate + key selectable models trained on best source
     exported: list[dict[str, Any]] = []
-    # Train top overall source+feature+model AND also a standard set on best source for UI switcher
     best_src = str(best["source"])
     src_df = sources[best_src]
     data_hash = hashlib.sha256(
@@ -589,6 +602,7 @@ def export_best_deployment_model(
         (best_src, "Text+Metadata_Scaled", "LR", False),
         (best_src, "Text+Metadata_Scaled", "XGBoost", False),
         (best_src, "Text", "NB", False),
+        ("A", "Text+Metadata_Scaled", "SVM", False),
     ]
     seen: set[tuple[str, str, str]] = set()
     for s_name, f_cfg, m_name, is_default in candidates:

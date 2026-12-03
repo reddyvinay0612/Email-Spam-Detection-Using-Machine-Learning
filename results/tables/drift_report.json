@@ -1,0 +1,203 @@
+{
+  "checked_at_utc": "2026-12-03T06:07:12.285391+00:00",
+  "n_baseline": 27000,
+  "n_incoming": 9956,
+  "domain_classifier_auc": 1.0,
+  "severe_psi_features": 2,
+  "drifted_top_terms": 15,
+  "overall_drift_alert": true,
+  "feature_drift": [
+    {
+      "feature": "token_length",
+      "baseline_mean": 166.8885925925926,
+      "incoming_mean": 24.986139011651264,
+      "psi": 6.159273851408266,
+      "psi_severity": "SEVERE",
+      "ks_stat": 0.7545711054566016,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "feature": "url_count",
+      "baseline_mean": 0.0,
+      "incoming_mean": 0.0,
+      "psi": 0.0,
+      "psi_severity": "NONE",
+      "ks_stat": 0.0,
+      "ks_p_value": 1.0,
+      "ks_drift_detected": false
+    },
+    {
+      "feature": "email_count",
+      "baseline_mean": 0.0,
+      "incoming_mean": 0.0,
+      "psi": 0.0,
+      "psi_severity": "NONE",
+      "ks_stat": 0.0,
+      "ks_p_value": 1.0,
+      "ks_drift_detected": false
+    },
+    {
+      "feature": "digit_count",
+      "baseline_mean": 12.581444444444445,
+      "incoming_mean": 0.4466653274407393,
+      "psi": 1.4479240417917494,
+      "psi_severity": "SEVERE",
+      "ks_stat": 0.23784164397422725,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "feature": "exclamation_count",
+      "baseline_mean": 0.3991851851851852,
+      "incoming_mean": 0.0502209722780233,
+      "psi": 0.06007587972506223,
+      "psi_severity": "NONE",
+      "ks_stat": 0.06766666666666665,
+      "ks_p_value": 2.1063894777911376e-29,
+      "ks_drift_detected": true
+    },
+    {
+      "feature": "dollar_count",
+      "baseline_mean": 0.4090740740740741,
+      "incoming_mean": 0.020490156689433506,
+      "psi": 0.0,
+      "psi_severity": "NONE",
+      "ks_stat": 0.052324048033569936,
+      "ks_p_value": 9.507825497462253e-18,
+      "ks_drift_detected": true
+    },
+    {
+      "feature": "hash_count",
+      "baseline_mean": 0.07333333333333333,
+      "incoming_mean": 0.0,
+      "psi": 0.0,
+      "psi_severity": "NONE",
+      "ks_stat": 0.024703703703703672,
+      "ks_p_value": 0.00027396525143273513,
+      "ks_drift_detected": true
+    }
+  ],
+  "top_term_drift": [
+    {
+      "term": "escapenumb",
+      "baseline_mean_tfidf": 0.11704795466566924,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.5050370370370371,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "escapenumb escapenumb",
+      "baseline_mean_tfidf": 0.06284023611997236,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.3868518518518519,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "http",
+      "baseline_mean_tfidf": 0.022171500431071172,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.425037037037037,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "com",
+      "baseline_mean_tfidf": 0.019785315596260594,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.28040740740740744,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "escapelong",
+      "baseline_mean_tfidf": 0.019234112648273054,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.15814814814814815,
+      "ks_p_value": 2.2294848428935003e-159,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "pleas",
+      "baseline_mean_tfidf": 0.013563853243057387,
+      "incoming_mean_tfidf": 0.024183200171383566,
+      "ks_stat": 0.22439596446587207,
+      "ks_p_value": 1.8e-322,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "escapelong escapelong",
+      "baseline_mean_tfidf": 0.012935458682475516,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.03803703703703709,
+      "ks_p_value": 1.4002246969716883e-09,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "enron",
+      "baseline_mean_tfidf": 0.012644618730094282,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.0818888888888889,
+      "ks_p_value": 7.0347128712924966e-43,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "price",
+      "baseline_mean_tfidf": 0.012340390686092403,
+      "incoming_mean_tfidf": 0.00031302898015386413,
+      "ks_stat": 0.17213488981146674,
+      "ks_p_value": 6.244999728441815e-189,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "www",
+      "baseline_mean_tfidf": 0.012163510870440227,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.21666666666666667,
+      "ks_p_value": 2.964474168661288e-300,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "help",
+      "baseline_mean_tfidf": 0.011854657924296883,
+      "incoming_mean_tfidf": 0.01089736064191392,
+      "ks_stat": 0.10315308840379145,
+      "ks_p_value": 7.672970138188306e-68,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "org",
+      "baseline_mean_tfidf": 0.011540278914745213,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.19811111111111113,
+      "ks_p_value": 1.1691858532675542e-250,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "use",
+      "baseline_mean_tfidf": 0.011515808591431764,
+      "incoming_mean_tfidf": 0.004429199976540452,
+      "ks_stat": 0.21581606475901371,
+      "ks_p_value": 7.023809020242467e-298,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "mail",
+      "baseline_mean_tfidf": 0.011184965288586474,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.25162962962962965,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    },
+    {
+      "term": "get",
+      "baseline_mean_tfidf": 0.011122340906260951,
+      "incoming_mean_tfidf": 0.0,
+      "ks_stat": 0.2407407407407407,
+      "ks_p_value": 0.0,
+      "ks_drift_detected": true
+    }
+  ]
+}
