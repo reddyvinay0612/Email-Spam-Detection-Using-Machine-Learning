@@ -178,7 +178,7 @@ Built with **FastAPI + Jinja2 + SQLite** ([`app/main.py`](app/main.py)):
 
 ```bash
 # Run locally
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 # Build & run with Docker (after generating models via `make evaluate`)
 docker build -t spam-shift-app .

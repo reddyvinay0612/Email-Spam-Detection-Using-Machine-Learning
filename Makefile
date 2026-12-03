@@ -30,7 +30,7 @@ test:
 	$(PYTHON) -m pytest -c pytest.ini tests/ -v
 
 app:
-	uvicorn app.main:app --host 0.0.0.0 --port 8000
+	$(PYTHON) -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 clean:
 	rm -rf .pytest_cache __pycache__ src/__pycache__ app/__pycache__ tests/__pycache__
