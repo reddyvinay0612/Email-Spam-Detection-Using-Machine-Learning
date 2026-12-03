@@ -212,7 +212,7 @@ def _fit_and_predict(
     X_tr_use = X_tr.astype(np.float32) if model_name == "XGBoost" else X_tr
     X_te_use = X_te.astype(np.float32) if model_name == "XGBoost" else X_te
     if model_name == "RF":
-        with parallel_backend("threading", n_jobs=8):
+        with parallel_backend("threading", n_jobs=16):
             clf.fit(X_tr_use, y_tr)
             y_pred = clf.predict(X_te_use)
     else:
@@ -230,13 +230,26 @@ def run_within_corpus_cv(
     seed: int = SEED,
     use_bow: bool = False,
     metadata_cols: Sequence[str] = PRIMARY_METADATA_COLS,
+    checkpoint_path: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Run RepeatedStratifiedKFold(10, 3) on each dataset and feature configuration.
 
+    Supports fold-level incremental checkpointing so interrupted runs resume cleanly.
     Returns (fold_results_df, summary_df).
     """
     rskf = RepeatedStratifiedKFold(n_splits=n_splits, n_repeats=n_repeats, random_state=seed)
     fold_rows: list[dict[str, Any]] = []
+    done_folds: set[tuple[str, int]] = set()
+    expected_per_fold = len(feature_configs) * len(model_names)
+
+    if checkpoint_path is not None and checkpoint_path.exists():
+        prev_df = pd.read_csv(checkpoint_path)
+        if not prev_df.empty:
+            fold_rows = prev_df.to_dict(orient="records")
+            counts = prev_df.groupby(["dataset", "fold_id"]).size()
+            done_folds = {(str(ds), int(fid)) for (ds, fid), cnt in counts.items() if cnt >= expected_per_fold}
+            if done_folds:
+                print(f"[CV] Resuming from checkpoint ({len(done_folds)} completed dataset-folds loaded)", flush=True)
 
     for ds_name, df in datasets.items():
         y = df["label"].to_numpy(dtype=int)
@@ -244,6 +257,8 @@ def run_within_corpus_cv(
         t_ds = time.perf_counter()
         print(f"[CV] Dataset={ds_name} | Configs={list(feature_configs)} | Folds={len(splits)}", flush=True)
         for fold_id, (tr_idx, te_idx) in enumerate(splits):
+            if (ds_name, fold_id) in done_folds:
+                continue
             t_fold = time.perf_counter()
             train_df = df.iloc[tr_idx]
             test_df = df.iloc[te_idx]
@@ -255,12 +270,13 @@ def run_within_corpus_cv(
                 metadata_cols=metadata_cols,
                 use_bow=use_bow,
             )
+            new_rows: list[dict[str, Any]] = []
             for feat_cfg in feature_configs:
                 X_tr, X_te = feat_map[feat_cfg]
                 for m_name in model_names:
                     _, y_pred = _fit_and_predict(m_name, X_tr, y_tr, X_te, seed=seed)
                     metrics = compute_classification_metrics(y_te, y_pred)
-                    fold_rows.append(
+                    new_rows.append(
                         {
                             "dataset": ds_name,
                             "feature_config": feat_cfg,
@@ -270,6 +286,9 @@ def run_within_corpus_cv(
                             **metrics,
                         }
                     )
+            fold_rows.extend(new_rows)
+            if checkpoint_path is not None:
+                pd.DataFrame(fold_rows).to_csv(checkpoint_path, index=False)
             if (fold_id + 1) % 5 == 0 or fold_id == 0:
                 print(
                     f"   [{ds_name}] fold {fold_id + 1}/{len(splits)} done in {time.perf_counter() - t_fold:.1f}s",
@@ -641,7 +660,10 @@ def main() -> None:
 
     # 1. Within-corpus RepeatedStratifiedKFold (10x3) + stats
     if args.stage in ("all", "within"):
-        fold_df, within_summary = run_within_corpus_cv({"A": a_30k, "B": b_30k})
+        fold_df, within_summary = run_within_corpus_cv(
+            {"A": a_30k, "B": b_30k},
+            checkpoint_path=TABLES_DIR / "_ckpt_within_folds.csv",
+        )
         fold_df.to_csv(TABLES_DIR / "within_corpus_folds.csv", index=False)
         within_summary.to_csv(TABLES_DIR / "within_corpus_summary.csv", index=False)
 
@@ -670,6 +692,7 @@ def main() -> None:
         _, dedup_summary = run_within_corpus_cv(
             {"A_dedup": a_dedup, "B_dedup": b_dedup},
             feature_configs=["Text", "Text+Metadata_Scaled"],
+            checkpoint_path=TABLES_DIR / "_ckpt_dedup_folds.csv",
         )
         dedup_summary.to_csv(TABLES_DIR / "duplicate_sensitivity.csv", index=False)
 

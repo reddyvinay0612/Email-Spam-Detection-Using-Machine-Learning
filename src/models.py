@@ -47,7 +47,7 @@ def get_classifier(model_name: str, seed: int = SEED) -> Any:
             n_estimators=100,
             max_features="sqrt",
             random_state=seed,
-            n_jobs=4,
+            n_jobs=-1,
         )
     if model_name == "SVM":
         return LinearSVC(

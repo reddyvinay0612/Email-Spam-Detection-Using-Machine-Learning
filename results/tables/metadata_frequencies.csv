@@ -1,0 +1,4 @@
+corpus,url_count,email_count,digit_count,exclamation_count,dollar_count,hash_count,url_count_norm,email_count_norm,digit_count_norm,exclamation_count_norm,dollar_count_norm,hash_count_norm
+A,0.0,0.0,12.476633333333334,0.3977333333333333,0.403,0.0712,0.0,0.0,0.13250741661179435,1.0,1.0,1.0
+B,0.0,0.0,94.158,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0
+C,0.0,0.0,0.4466653274407393,0.0502209722780233,0.020490156689433506,0.0,0.0,0.0,0.0047437852061507175,0.12626794907313937,0.050844061264102985,0.0

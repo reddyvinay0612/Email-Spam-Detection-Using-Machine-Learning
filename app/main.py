@@ -39,13 +39,14 @@ templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 _MODEL_CACHE: dict[str, tuple[Any, dict[str, Any]]] = {}
 
 
-def _load_available_models(models_dir: Path = MODELS_DIR) -> dict[str, tuple[Any, dict[str, Any]]]:
-    if not models_dir.exists():
+def _load_available_models(models_dir: Path | None = None) -> dict[str, tuple[Any, dict[str, Any]]]:
+    target_dir = models_dir or MODELS_DIR
+    if not target_dir.exists():
         return {}
     loaded: dict[str, tuple[Any, dict[str, Any]]] = {}
-    for model_file in sorted(models_dir.glob("*.joblib")):
+    for model_file in sorted(target_dir.glob("*.joblib")):
         tag = model_file.stem
-        meta_file = models_dir / f"{tag}.metadata.json"
+        meta_file = target_dir / f"{tag}.metadata.json"
         meta: dict[str, Any] = {"tag": tag, "model_name": tag, "feature_config": "unknown", "is_default": tag == "default_best_retention"}
         if meta_file.exists():
             meta = json.loads(meta_file.read_text(encoding="utf-8"))

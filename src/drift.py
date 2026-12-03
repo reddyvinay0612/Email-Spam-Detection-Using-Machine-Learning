@@ -7,6 +7,7 @@ import hashlib
 import json
 import sqlite3
 import sys
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
@@ -152,7 +153,7 @@ def load_feedback_records(db_path: Path = FEEDBACK_DB_PATH) -> pd.DataFrame:
     """Load user-corrected feedback samples from SQLite for retraining."""
     if not db_path.exists():
         return pd.DataFrame(columns=["clean_text", "label", *PRIMARY_METADATA_COLS])
-    with sqlite3.connect(db_path) as conn:
+    with closing(sqlite3.connect(db_path)) as conn:
         cols_info = conn.execute("PRAGMA table_info(feedback)").fetchall()
         if not cols_info:
             return pd.DataFrame(columns=["clean_text", "label", *PRIMARY_METADATA_COLS])
